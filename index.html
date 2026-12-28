@@ -360,7 +360,7 @@
                     </div>
                 </div>
                 <p id="room-status-msg" class="text-[10px] text-emerald-200/75 mt-1.5">
-                    Sinkronisasi real-time aktif: bagikan kode room ke teman.
+                    Menghubungkan sinkronisasi real-time...
                 </p>
             </div>
 
@@ -457,7 +457,6 @@
 
             <!-- MEJA TENGAH -->
             <div id="board-area" class="relative flex-1 h-full flex flex-col items-center justify-center bg-amber-950/50 rounded-3xl border-2 border-amber-500/20 shadow-inner overflow-hidden transition-colors duration-300">
-                <!-- Info ujung terbuka: Atas di pojok kanan atas -->
                 <div class="absolute top-2 right-3 flex justify-end pointer-events-none z-20">
                     <div id="left-end-badge" class="hidden flex flex-col items-center gap-1 bg-black/55 backdrop-blur-sm border border-amber-400/50 text-amber-300 text-[11px] font-extrabold px-2 py-1.5 rounded-xl shadow-lg">
                         <span class="leading-none">Atas</span>
@@ -465,16 +464,13 @@
                     </div>
                 </div>
 
-                <!-- Notifikasi melayang -->
                 <div id="toast-msg" class="absolute top-12 z-30 bg-black/80 text-amber-300 font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full border border-amber-400/50 shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none">
                 </div>
 
-                <!-- Deretan kartu di meja (lurus vertikal + scroll vertikal) -->
                 <div id="board-container" class="w-full h-full flex flex-col items-center overflow-y-auto overflow-x-hidden px-4 py-10">
                     <div id="board-cards" class="flex flex-col items-center justify-start mx-auto my-auto min-h-max"></div>
                 </div>
 
-                <!-- Info ujung terbuka: Bawah di pojok kiri bawah -->
                 <div class="absolute bottom-2 left-3 flex justify-start pointer-events-none z-20">
                     <div id="right-end-badge" class="hidden flex flex-col items-center gap-1 bg-black/55 backdrop-blur-sm border border-amber-400/50 text-amber-300 text-[11px] font-extrabold px-2 py-1.5 rounded-xl shadow-lg">
                         <span class="leading-none">Bawah</span>
@@ -482,7 +478,6 @@
                     </div>
                 </div>
 
-                <!-- Tombol Pilih Sisi -->
                 <div id="side-picker" class="hidden absolute bottom-3 z-30 flex items-center gap-2 sm:gap-3 bg-emerald-950/95 border-2 border-amber-400 px-3 sm:px-4 py-2 rounded-2xl shadow-2xl">
                     <span class="text-xs font-bold text-amber-200">Taruh di:</span>
                     <button id="pick-left" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-xs transition">⬆️ Atas</button>
@@ -526,7 +521,6 @@
                     LEWAT (PASS)
                 </button>
 
-                <!-- Popover Pilihan Chat Cepat -->
                 <div id="quick-chat-popover" class="hidden absolute bottom-11 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 bg-emerald-950/95 border-2 border-amber-400/70 p-2.5 rounded-2xl shadow-2xl w-72">
                     <div class="flex items-center justify-between gap-1 text-[10px] font-bold text-emerald-200">
                         <span>Ganggu:</span>
@@ -1068,7 +1062,6 @@
             const tbody = document.getElementById('round-score-body');
             tbody.innerHTML = '';
 
-            // Terapkan bonus/penalti juara 1 (+3), urutan 4 (-3), & hattrick
             players.forEach((p, idx) => {
                 let roundPoints = roundResults[idx].roundPoints;
                 const handInfo = roundResults[idx].handInfo;
@@ -1257,6 +1250,7 @@
 
             for (let b = 1; b <= 3; b++) {
                 const handEl = document.getElementById(`hand-${b}`);
+                if (!handEl || !players[b]) continue;
                 handEl.innerHTML = '';
                 players[b].hand.forEach(() => {
                     const back = document.createElement('div');
@@ -1266,6 +1260,7 @@
             }
 
             const myHandEl = document.getElementById('hand-0');
+            if (!myHandEl || !players[0]) return;
             myHandEl.innerHTML = '';
             players[0].hand.forEach((card, idx) => {
                 const cardEl = createDominoEl(card, false, 'normal');
@@ -1306,6 +1301,7 @@
             for (let i = 0; i < 4; i++) {
                 const dot = document.getElementById(`dot-${i}`);
                 const box = document.getElementById(`player-${i}-box`);
+                if (!dot || !box) continue;
                 box.classList.remove('ring-2', 'ring-amber-400', ...ringClasses);
                 if (i === currentTurn && !isGameOver) {
                     dot.className = `w-2.5 h-2.5 rounded-full ${dotClasses[i]} animate-ping`;
@@ -1517,6 +1513,7 @@
                     document.getElementById('lobby-subtitle').textContent = subtitleMap[selectedMode] || 'Mode Turnamen';
                     applySeatMode(getHostDisplayName());
                     renderGuestSlots();
+                    if (typeof window.syncRoomLobby === 'function') window.syncRoomLobby();
                 });
             });
 
@@ -1526,6 +1523,7 @@
                     document.querySelectorAll('.round-btn').forEach(b => b.className = 'round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition');
                     btn.className = 'round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg';
                     totalRounds = Number(btn.dataset.rounds) || 5;
+                    if (typeof window.syncRoomLobby === 'function') window.syncRoomLobby();
                 });
             });
 
@@ -1541,6 +1539,7 @@
                         pro: 'Bot taktis: hitung kartu tangan & baca lawan yang lewat.'
                     };
                     document.getElementById('level-desc').textContent = levelDescMap[selectedDifficulty] || '';
+                    if (typeof window.syncRoomLobby === 'function') window.syncRoomLobby();
                 });
             });
 
@@ -1564,7 +1563,10 @@
                 if (popover && !popover.contains(e.target) && e.target !== chatBtn) popover.classList.add('hidden');
             });
 
-            document.getElementById('player-name-input')?.addEventListener('input', () => renderGuestSlots());
+            document.getElementById('player-name-input')?.addEventListener('input', () => {
+                renderGuestSlots();
+                if (typeof window.syncRoomLobby === 'function') window.syncRoomLobby();
+            });
 
             document.querySelectorAll('.role-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
@@ -1578,8 +1580,12 @@
                     const msgEl = document.getElementById('room-status-msg');
                     if (msgEl) {
                         msgEl.textContent = isRoomHost
-                            ? 'Mode BANDAR aktif: kamu bebas mengatur mode pemain & jumlah game.'
-                            : 'Mode TAMU aktif: masukkan kode room lalu tekan Gabung untuk melihat daftar pemain.';
+                            ? 'Mode BANDAR aktif: bagikan kode room ke teman.'
+                            : 'Mode TAMU aktif: masukkan kode room lalu tekan Gabung.';
+                    }
+                    if (isRoomHost && typeof window.subscribeToRoom === 'function') {
+                        window.subscribeToRoom(activeRoomCode);
+                        window.syncRoomLobby?.();
                     }
                 });
             });
@@ -1597,7 +1603,8 @@
             });
 
             document.getElementById('btn-join-room')?.addEventListener('click', () => {
-                const code = (document.getElementById('join-room-input')?.value || '').trim().toUpperCase();
+                const input = document.getElementById('join-room-input');
+                const code = (input?.value || '').trim().toUpperCase();
                 const msgEl = document.getElementById('room-status-msg');
                 if (!code) {
                     if (msgEl) msgEl.textContent = 'Masukkan kode room teman dulu ya.';
@@ -1608,8 +1615,8 @@
                 hasGuestJoinedRoom = true;
                 document.getElementById('room-code-badge').textContent = activeRoomCode;
                 updateRoleBadges();
-                if (msgEl) msgEl.textContent = `✅ Sukses join ke room ${code} sebagai TAMU!`;
-                showToast(`Sukses join ke room ${code}!`);
+                if (msgEl) msgEl.textContent = `Menghubungkan ke room ${code}...`;
+                showToast(`Bergabung ke room ${code}...`);
             });
         }
 
@@ -1802,6 +1809,293 @@
             const isLight = document.body.classList.toggle('theme-light');
             e.target.textContent = isLight ? '🌙' : '☀️';
         });
+    </script>
+
+    <!-- ======================== SINKRONISASI REAL-TIME (FIRESTORE) ======================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            getDoc,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'warunk-gaple';
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyD9gWGBDWL4GZOHlDUseZHFIPQG6FsMsr4",
+            authDomain: "warunk-gaple.firebaseapp.com",
+            projectId: "warunk-gaple",
+            storageBucket: "warunk-gaple.firebasestorage.app",
+            messagingSenderId: "533434106419",
+            appId: "1:533434106419:web:c1f1cd6796ab7f35f65946"
+        };
+        const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : '';
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '';
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeRoom = null;
+        let isApplyingRemote = false;
+
+        function setRoomStatus(text) {
+            const msgEl = document.getElementById('room-status-msg');
+            if (msgEl) msgEl.textContent = text;
+        }
+
+        function getRoomDocRef(roomCode) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'gaple_rooms', roomCode);
+        }
+
+        async function pushRoomSnapshot(extraChat = null) {
+            if (!db || !currentUser || isApplyingRemote) return;
+            try {
+                const roomRef = getRoomDocRef(activeRoomCode);
+                const playerName = getHostDisplayName();
+                const existingSnap = await getDoc(roomRef);
+                const existingData = existingSnap.exists() ? existingSnap.data() : {};
+
+                const payload = {
+                    roomCode: activeRoomCode,
+                    hostUid: isRoomHost ? currentUser.uid : (existingData.hostUid || currentUser.uid),
+                    hostName: isRoomHost ? playerName : (existingData.hostName || 'Bandar Room'),
+                    mode: selectedMode,
+                    difficulty: selectedDifficulty,
+                    totalRounds,
+                    currentRound,
+                    currentTurn,
+                    leftEnd,
+                    rightEnd,
+                    boardJson: JSON.stringify(board || []),
+                    guestRoster: Array.isArray(existingData.guestRoster) ? existingData.guestRoster : lastJoinedGuestNames,
+                    playersSummary: (players || []).map(p => ({
+                        id: p.id,
+                        name: p.name,
+                        isBot: p.isBot,
+                        totalScore: p.totalScore,
+                        winStreak: p.winStreak,
+                        loseStreak: p.loseStreak,
+                        handCount: (p.hand || []).length
+                    })),
+                    lastChat: extraChat ? {
+                        senderUid: currentUser.uid,
+                        senderName: playerName,
+                        target: extraChat.target,
+                        message: extraChat.message,
+                        at: Date.now()
+                    } : (existingData.lastChat || null),
+                    updatedAt: Date.now()
+                };
+                await setDoc(roomRef, payload, { merge: true });
+            } catch (err) {
+                console.error('Gagal kirim state room:', err);
+                setRoomStatus('Gagal sinkron ke room (cek aturan Firestore).');
+            }
+        }
+
+        window.syncRoomLobby = function () {
+            pushRoomSnapshot();
+        };
+
+        window.subscribeToRoom = function (roomCode) {
+            if (!db || !currentUser) return;
+            if (typeof unsubscribeRoom === 'function') {
+                unsubscribeRoom();
+                unsubscribeRoom = null;
+            }
+            const cleanCode = (roomCode || activeRoomCode || '').trim().toUpperCase();
+            if (!cleanCode) return;
+            activeRoomCode = cleanCode;
+            const codeEl = document.getElementById('room-code-badge');
+            if (codeEl) codeEl.textContent = activeRoomCode;
+
+            const roomRef = getRoomDocRef(activeRoomCode);
+            setRoomStatus(`Terhubung real-time ke room ${activeRoomCode} (${isRoomHost ? 'BANDAR' : 'TAMU'})`);
+
+            if (isRoomHost) {
+                pushRoomSnapshot();
+            }
+
+            unsubscribeRoom = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) {
+                    if (!isRoomHost) {
+                        setRoomStatus(`Room ${activeRoomCode} belum dibuat Bandar. Pastikan kode benar.`);
+                    }
+                    return;
+                }
+                const data = snap.data();
+
+                if (data.lastChat && data.lastChat.senderUid !== currentUser.uid && data.lastChat.at) {
+                    const { message, target } = data.lastChat;
+                    if (target === 'all') {
+                        [1, 2, 3].forEach(idx => showChatBubble(idx, `👀 ${message}`));
+                    } else if (typeof showChatBubble === 'function') {
+                        showChatBubble(Number(target) || 1, `👀 ${message}`);
+                    }
+                    if (typeof showToast === 'function') {
+                        showToast(`${data.lastChat.senderName}: ${message}`);
+                    }
+                }
+
+                const isRemoteHost = Boolean(data.hostUid && data.hostUid !== currentUser.uid);
+                const roster = Array.isArray(data.guestRoster) ? data.guestRoster : [];
+
+                if (isRemoteHost) {
+                    isRoomHost = false;
+                    hasGuestJoinedRoom = true;
+                    isApplyingRemote = true;
+                    try {
+                        if (data.mode && ['1v3', '2v2', '3v1', '4v0'].includes(data.mode)) {
+                            selectedMode = data.mode;
+                            document.querySelectorAll('.mode-btn').forEach(b => {
+                                const active = b.dataset.mode === selectedMode;
+                                b.className = active
+                                    ? 'mode-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow'
+                                    : 'mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
+                            });
+                            const descMap = {
+                                '1v3': '1 Orang + 3 Bot AI (Asep, Budi, Cici)',
+                                '2v2': '2 Orang (kursi teman) + 2 Bot AI',
+                                '3v1': '3 Orang (kursi teman) + 1 Bot AI',
+                                '4v0': '4 Orang penuh (tanpa Bot AI)'
+                            };
+                            const descEl = document.getElementById('mode-desc');
+                            if (descEl) descEl.textContent = descMap[selectedMode] || '';
+                        }
+                        if (typeof data.totalRounds === 'number') {
+                            totalRounds = data.totalRounds;
+                            document.querySelectorAll('.round-btn').forEach(b => {
+                                const active = Number(b.dataset.rounds) === totalRounds;
+                                b.className = active
+                                    ? 'round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg'
+                                    : 'round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
+                            });
+                        }
+                        updateRoleBadges();
+                        renderGuestSlots(roster);
+
+                        if (typeof data.currentRound === 'number') currentRound = data.currentRound;
+                        if (typeof data.currentTurn === 'number') currentTurn = data.currentTurn;
+                        leftEnd = data.leftEnd ?? null;
+                        rightEnd = data.rightEnd ?? null;
+                        if (data.boardJson) {
+                            try { board = JSON.parse(data.boardJson); } catch (e) {}
+                        }
+                        if (Array.isArray(data.playersSummary)) {
+                            data.playersSummary.forEach((ps, idx) => {
+                                if (players[idx]) {
+                                    players[idx].name = ps.name || players[idx].name;
+                                    players[idx].totalScore = ps.totalScore ?? 0;
+                                    players[idx].winStreak = ps.winStreak ?? 0;
+                                    players[idx].loseStreak = ps.loseStreak ?? 0;
+                                }
+                                const nameEl = document.getElementById(`name-${idx}`);
+                                if (nameEl && ps.name) nameEl.textContent = ps.name.replace(' (Bot)', '').replace(' (Org)', '');
+                            });
+                        }
+                        if (typeof renderAll === 'function') renderAll();
+                        if (typeof updateTurnIndicators === 'function') updateTurnIndicators();
+                        setRoomStatus(`✅ Terhubung ke room ${activeRoomCode} • Bandar: ${data.hostName || 'Bandar'}`);
+                    } finally {
+                        isApplyingRemote = false;
+                    }
+                } else {
+                    renderGuestSlots(roster);
+                    setRoomStatus(`✅ Room ${activeRoomCode} aktif • ${roster.length} tamu bergabung`);
+                }
+            }, (err) => {
+                console.error('Error listener room:', err);
+                setRoomStatus('Koneksi real-time terputus sementara.');
+            });
+        };
+
+        async function initRealtimeAuth() {
+            try {
+                const firebaseConfig = rawConfig ? JSON.parse(rawConfig) : defaultFirebaseConfig;
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                if (currentUser) {
+                    window.subscribeToRoom(activeRoomCode);
+                }
+            } catch (err) {
+                console.error('Gagal init sinkronisasi:', err);
+                setRoomStatus('Sinkronisasi real-time gagal dimuat, tetap bisa main lokal.');
+            }
+        }
+
+        document.getElementById('btn-join-room')?.addEventListener('click', async () => {
+            const code = (document.getElementById('join-room-input')?.value || '').trim().toUpperCase();
+            if (!code) return;
+            activeRoomCode = code;
+            isRoomHost = false;
+            hasGuestJoinedRoom = true;
+            updateRoleBadges();
+
+            if (!db || !currentUser) {
+                setRoomStatus(`Kode ${code} disimpan (menunggu koneksi Firebase...).`);
+                return;
+            }
+
+            window.subscribeToRoom(code);
+
+            const guestName = getHostDisplayName();
+            const roomRef = getRoomDocRef(code);
+            try {
+                const snap = await getDoc(roomRef);
+                const data = snap.exists() ? snap.data() : {};
+                const currentRoster = Array.isArray(data.guestRoster) ? [...data.guestRoster] : [];
+                const maxGuests = getMaxGuestSlots();
+                if (!currentRoster.includes(guestName) && (maxGuests === 0 || currentRoster.length < maxGuests)) {
+                    currentRoster.push(guestName);
+                }
+                await setDoc(roomRef, {
+                    roomCode: code,
+                    guestRoster: currentRoster,
+                    updatedAt: Date.now()
+                }, { merge: true });
+                renderGuestSlots(currentRoster);
+                setRoomStatus(`✅ Sukses join ke room ${code} sebagai TAMU (${guestName})!`);
+                showToast(`Sukses join ke room ${code}!`);
+            } catch (err) {
+                console.error('Gagal join room:', err);
+                setRoomStatus(`Gagal join ke room ${code} (cek izin Firestore).`);
+            }
+        });
+
+        const origStartTournament = window.startTournament;
+        if (typeof origStartTournament === 'function') {
+            window.startTournament = function (...args) {
+                const res = origStartTournament.apply(this, args);
+                pushRoomSnapshot();
+                return res;
+            };
+        }
+
+        const origSendQuickChat = window.sendQuickChat;
+        if (typeof origSendQuickChat === 'function') {
+            window.sendQuickChat = function (msg) {
+                const res = origSendQuickChat.call(this, msg);
+                pushRoomSnapshot({ target: selectedChatTarget, message: msg });
+                return res;
+            };
+        }
+
+        initRealtimeAuth();
     </script>
 </body>
 </html>
