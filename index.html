@@ -502,7 +502,6 @@
         <div class="bg-emerald-950 border-2 border-emerald-400/50 rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-xl font-extrabold text-amber-400 flex items-center gap-2">🏆 Klasemen Turnamen</h2>
-                <button id="close-leaderboard" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
             </div>
             <div class="overflow-hidden rounded-2xl border border-white/10 bg-black/30 mb-4">
                 <table class="w-full text-left text-xs sm:text-sm">
@@ -517,7 +516,10 @@
                     <tbody id="leaderboard-body" class="divide-y divide-white/10"></tbody>
                 </table>
             </div>
-            <p class="text-[11px] text-center text-emerald-200/70">Pemenang turnamen adalah pemain dengan total skor tertinggi (minus paling sedikit).</p>
+            <p class="text-[11px] text-center text-emerald-200/70 mb-4">Pemenang turnamen adalah pemain dengan total skor tertinggi (minus paling sedikit).</p>
+            <button id="leaderboard-action-btn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-emerald-950 font-extrabold text-sm shadow-lg transition transform active:scale-95">
+                Lanjut game berikutnya
+            </button>
         </div>
     </div>
 
@@ -993,14 +995,30 @@
 
             const isGaple = lastRoundSummary.reason === 'buntu';
             const winnerIdx = lastRoundSummary.winnerIdx;
+            const worstIdx = lastRoundSummary.worstIdx;
             const iWon = winnerIdx === mySeatIndex;
+            const iLost = worstIdx === mySeatIndex;
+
+            if (hostBtn) hostBtn.classList.toggle('hidden', !isRoomHost);
+
+            if (!isGaple && !iWon && !iLost) {
+                cloud?.classList.add('hidden');
+                return;
+            }
 
             if (gapleTag) gapleTag.classList.toggle('hidden', !isGaple);
             if (personalEl) {
-                personalEl.textContent = iWon ? 'Kamu menang' : 'ya kamu kalah, ngocok deh';
-                personalEl.className = iWon
-                    ? 'text-base sm:text-lg font-extrabold text-emerald-300'
-                    : 'text-base sm:text-lg font-extrabold text-rose-300';
+                if (iWon) {
+                    personalEl.textContent = 'Kamu menang';
+                    personalEl.className = 'text-base sm:text-lg font-extrabold text-emerald-300';
+                    personalEl.classList.remove('hidden');
+                } else if (iLost) {
+                    personalEl.textContent = 'ya kamu kalah, ngocok deh';
+                    personalEl.className = 'text-base sm:text-lg font-extrabold text-rose-300';
+                    personalEl.classList.remove('hidden');
+                } else {
+                    personalEl.classList.add('hidden');
+                }
             }
             if (subEl) {
                 subEl.textContent = isRoomHost
@@ -1009,7 +1027,32 @@
             }
 
             cloud?.classList.remove('hidden');
-            if (hostBtn) hostBtn.classList.toggle('hidden', !isRoomHost);
+        }
+
+        function updateLeaderboardActionButton() {
+            const actionBtn = document.getElementById('leaderboard-action-btn');
+            if (!actionBtn) return;
+
+            if (!isGameOver) {
+                actionBtn.textContent = 'Tutup klasemen';
+                actionBtn.disabled = false;
+                actionBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                return;
+            }
+
+            if (isTournamentOver || currentRound >= totalRounds) {
+                actionBtn.textContent = 'Udah selesai, kita kembali ke lobi';
+            } else {
+                actionBtn.textContent = 'Lanjut game berikutnya';
+            }
+
+            if (isRoomHost) {
+                actionBtn.disabled = false;
+                actionBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+            } else {
+                actionBtn.disabled = true;
+                actionBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            }
         }
 
         function renderLeaderboardTable() {
@@ -1030,6 +1073,7 @@
                 `;
                 tbody.appendChild(tr);
             });
+            updateLeaderboardActionButton();
         }
 
         function endRound(winnerIdx, reason) {
@@ -1785,7 +1829,24 @@
             document.getElementById('leaderboard-modal').classList.remove('hidden');
         });
 
-        document.getElementById('close-leaderboard').addEventListener('click', () => document.getElementById('leaderboard-modal').classList.add('hidden'));
+        document.getElementById('leaderboard-action-btn')?.addEventListener('click', () => {
+            if (!isGameOver) {
+                document.getElementById('leaderboard-modal').classList.add('hidden');
+                return;
+            }
+            if (!isRoomHost) return;
+            document.getElementById('leaderboard-modal').classList.add('hidden');
+            showLeaderboardSync = false;
+            if (isTournamentOver || currentRound >= totalRounds) {
+                gameStarted = false;
+                isGameOver = false;
+                isTournamentOver = false;
+                document.getElementById('lobby-screen').classList.remove('hidden');
+                if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
+            } else {
+                openShuffleModal(lastLoser);
+            }
+        });
 
         document.getElementById('btn-notes').addEventListener('click', () => {
             const counts = [0, 0, 0, 0, 0, 0, 0];
@@ -2056,7 +2117,10 @@
                         }
                         if (typeof data.isGameOver === 'boolean') isGameOver = data.isGameOver;
                         if (typeof data.showLeaderboardSync === 'boolean') showLeaderboardSync = data.showLeaderboardSync;
-                        if (data.roundSummary) lastRoundSummary = data.roundSummary;
+                        if (data.roundSummary) {
+                            lastRoundSummary = data.roundSummary;
+                            isTournamentOver = Boolean(data.roundSummary.isTournamentOver);
+                        }
                         if (typeof data.currentTurn === 'number') currentTurn = data.currentTurn;
                         leftEnd = data.leftEnd ?? null;
                         rightEnd = data.rightEnd ?? null;
@@ -2125,6 +2189,15 @@
                             document.getElementById('leaderboard-modal')?.classList.remove('hidden');
                         } else if (!isGameOver) {
                             document.getElementById('leaderboard-modal')?.classList.add('hidden');
+                        }
+
+                        if (!data.gameStarted && gameStarted) {
+                            gameStarted = false;
+                            isGameOver = false;
+                            isTournamentOver = false;
+                            showLeaderboardSync = false;
+                            document.getElementById('leaderboard-modal')?.classList.add('hidden');
+                            document.getElementById('lobby-screen')?.classList.remove('hidden');
                         }
 
                         setRoomStatus(`✅ Room ${activeRoomCode} • Bandar: ${data.hostName || 'Bandar'} • ${roster.length} tamu`);
@@ -2236,4 +2309,3 @@
     </script>
 </body>
 </html>
-
