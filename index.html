@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -217,7 +217,7 @@
         }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col text-white overflow-hidden">
+<body class="h-[100dvh] w-screen flex flex-col text-white overflow-hidden">
 
     <!-- ======================== LAYAR LOBI AWAL ======================== -->
     <div id="lobby-screen" class="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto overscroll-contain">
@@ -367,11 +367,8 @@
             <span id="role-badge-header" class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 font-extrabold text-[10px]">
                 BANDAR
             </span>
-            <span id="status-badge" class="text-xs sm:text-sm font-semibold text-emerald-200 truncate max-w-[180px] sm:max-w-xs">
-                Menunggu...
-            </span>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 shrink-0">
             <button id="btn-theme" class="p-1.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-xs transition" title="Ganti Nuansa Meja (Terang/Gelap)">
                 ☀️
             </button>
@@ -385,10 +382,14 @@
     </header>
 
     <!-- ======================== AREA MEJA PERMAINAN ======================== -->
-    <main class="relative flex-1 flex flex-col justify-between overflow-hidden p-2 sm:p-4">
+    <main class="relative flex-1 flex flex-col justify-between overflow-hidden px-2 pt-1.5 pb-4 sm:p-4 min-h-0">
 
         <!-- Baris Atas: Bot 2 (Utara / Berhadapan) -->
         <div class="flex flex-col items-center justify-center shrink-0">
+            <!-- Box Notifikasi Giliran (warna terang) tepat di atas pemain utara -->
+            <div id="status-badge" class="mb-1.5 px-3 py-0.5 rounded-full bg-amber-50/95 border border-amber-300 text-emerald-950 text-[11px] sm:text-xs font-extrabold shadow-md max-w-[92%] truncate text-center">
+                Menunggu...
+            </div>
             <div id="player-2-box" class="relative flex items-center gap-2 bg-black/35 px-3 py-1 rounded-full border border-white/15 transition-all">
                 <div id="chat-2" class="chat-bubble hidden -bottom-8 left-1/2 -translate-x-1/2"></div>
                 <span class="w-2.5 h-2.5 rounded-full bg-gray-400" id="dot-2"></span>
@@ -508,7 +509,7 @@
                 </div>
             </div>
             <!-- Tangan Kartu Pemain -->
-            <div id="hand-0" class="flex items-center justify-center gap-1.5 sm:gap-2.5 flex-wrap pb-1 min-h-[76px] sm:min-h-[88px]"></div>
+            <div id="hand-0" class="flex items-center justify-center gap-1.5 sm:gap-2.5 flex-wrap pb-2 min-h-[72px] sm:min-h-[84px]"></div>
         </div>
     </main>
 
@@ -1627,7 +1628,10 @@
             if (roomBadgeEl) roomBadgeEl.textContent = activeRoomCode;
             updateRoleBadges();
             if (msgEl) {
-                msgEl.textContent = `Bergabung ke room ${code} sebagai TAMU.`;
+                msgEl.textContent = `✅ Sukses join ke room ${code} sebagai TAMU!`;
+            }
+            if (typeof showToast === 'function') {
+                showToast(`Sukses join ke room ${code}!`);
             }
         });
 
@@ -1860,11 +1864,15 @@
 
     <!-- ======================== SINKRONISASI REAL-TIME (FIRESTORE) ======================== -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'gaple-tongkrongan';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'warunk-gaple';
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyD9gWGBDWL4GZOHlDUseZHFIPQG6FsMsr4",
+            authDomain: "warunk-gaple.firebaseapp.com",
+            projectId: "warunk-gaple",
+            storageBucket: "warunk-gaple.firebasestorage.app",
+            messagingSenderId: "533434106419",
+            appId: "1:533434106419:web:c1f1cd6796ab7f35f65946"
+        };
         const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : '';
         const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '';
 
@@ -1884,12 +1892,8 @@
         }
 
         async function initRealtimeAuth() {
-            if (!rawConfig) {
-                setRoomStatus('Mode lokal aktif (konfigurasi cloud belum tersedia di preview).');
-                return;
-            }
             try {
-                const firebaseConfig = JSON.parse(rawConfig);
+                const firebaseConfig = rawConfig ? JSON.parse(rawConfig) : defaultFirebaseConfig;
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
@@ -2022,8 +2026,9 @@
                         isApplyingRemote = false;
                     }
                 } else if (isRoomHost && Array.isArray(data.playersSummary)) {
+                    const hostName = getHostDisplayName();
                     const guestNames = data.playersSummary
-                        .filter(ps => ps && !ps.isBot && ps.name && ps.name !== 'Kamu')
+                        .filter(ps => ps && !ps.isBot && ps.name && ps.name !== hostName && ps.name !== 'Kamu')
                         .map(ps => ps.name.replace(' (Org)', ''));
                     renderGuestSlots(guestNames);
                 }
@@ -2038,7 +2043,14 @@
             const code = (document.getElementById('join-room-input')?.value || '').trim().toUpperCase();
             if (code && db && currentUser) {
                 subscribeToRoom(code);
-                pushRoomSnapshot();
+                const guestName = (document.getElementById('player-name-input')?.value || 'Tamu').trim().slice(0, 6) || 'Tamu';
+                const roomRef = getRoomDocRef(code);
+                getDoc(roomRef).then((snap) => {
+                    const existing = snap.exists() ? (snap.data().playersSummary || []) : [];
+                    const alreadyIn = existing.some(p => p && p.name === guestName);
+                    const updated = alreadyIn ? existing : [...existing, { name: guestName, isBot: false, totalScore: 0, winStreak: 0, loseStreak: 0, handCount: 0 }];
+                    setDoc(roomRef, { playersSummary: updated, updatedAt: Date.now() }, { merge: true });
+                }).catch(() => {});
             }
         });
 
@@ -2066,4 +2078,4 @@
 </body>
 </html>
 
-```
+
