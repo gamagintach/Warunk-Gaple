@@ -660,6 +660,8 @@
         let selectedMode = '1v3';
         let selectedDifficulty = 'menengah';
         let isRoomHost = true;
+        let gameStarted = false;
+        let mySeatIndex = 0;
         let activeRoomCode = generateRoomCode();
         let players = [];
         let board = [];
@@ -712,7 +714,7 @@
             return code;
         }
 
-        function applySeatMode(playerName) {
+        function applySeatMode(playerName, guestNames = lastJoinedGuestNames) {
             const modeConfig = {
                 '1v3': [
                     { name: playerName, isBot: false, label: playerName },
@@ -739,7 +741,16 @@
                     { name: 'Tono (Org)', isBot: false, label: 'Tono' }
                 ]
             };
-            const seats = modeConfig[selectedMode] || modeConfig['1v3'];
+            const seats = (modeConfig[selectedMode] || modeConfig['1v3']).map(s => ({ ...s }));
+            const humanSeatOrder = { '1v3': [], '2v2': [2], '3v1': [1, 2], '4v0': [1, 2, 3] }[selectedMode] || [];
+            const cleanGuests = (guestNames || []).filter(Boolean);
+            humanSeatOrder.forEach((seatIdx, i) => {
+                if (cleanGuests[i]) {
+                    seats[seatIdx].name = cleanGuests[i];
+                    seats[seatIdx].label = cleanGuests[i];
+                    seats[seatIdx].isBot = false;
+                }
+            });
             seats.forEach((seat, i) => {
                 PLAYER_NAMES[i] = seat.name;
                 const el = document.getElementById(`name-${i}`);
@@ -768,13 +779,15 @@
             initAudio();
             const rawName = (document.getElementById('player-name-input')?.value || '').trim();
             const playerName = rawName.slice(0, 6) || 'Kamu';
-            const seats = applySeatMode(playerName);
+            const seats = applySeatMode(playerName, lastJoinedGuestNames);
 
             const rawComment = (document.getElementById('player-comment-input')?.value || '').trim();
             customPlayerComment = rawComment.slice(0, 18);
             renderQuickChatButtons();
 
             currentRound = 1;
+            gameStarted = true;
+            mySeatIndex = 0;
             isTournamentOver = false;
             lastWinner = null;
             players = seats.map((seat, idx) => ({
@@ -827,6 +840,7 @@
             renderAll();
             showToast(`Game ${currentRound} dimulai! ${players[currentTurn].name} jalan dulu.`);
             checkTurn();
+            if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
         }
 
         function canPlayCard(card) {
@@ -881,6 +895,7 @@
             lastPlayedByPlayer[playerIdx] = placedCard;
             playSound('drop');
             renderAll();
+            if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
 
             if (player.hand.length === 0) {
                 endRound(playerIdx, 'habis');
@@ -908,6 +923,7 @@
         function nextTurn() {
             currentTurn = (currentTurn + 1) % 4;
             checkTurn();
+            if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
         }
 
         function checkTurn() {
@@ -917,8 +933,8 @@
             const statusBadge = document.getElementById('status-badge');
             const passBtn = document.getElementById('btn-pass');
 
-            if (currentTurn === 0) {
-                const playable = getPlayableCards(0);
+            if (currentTurn === mySeatIndex) {
+                const playable = getPlayableCards(mySeatIndex);
                 if (playable.length === 0) {
                     statusBadge.textContent = 'Kartu kamu tidak cocok — tekan LEWAT!';
                     passBtn.classList.remove('hidden');
@@ -929,11 +945,13 @@
                 renderAll();
             } else {
                 passBtn.classList.add('hidden');
-                statusBadge.textContent = `Giliran ${players[currentTurn].name}...`;
+                statusBadge.textContent = `Giliran ${players[currentTurn]?.name || 'Pemain'}...`;
                 renderAll();
-                setTimeout(() => {
-                    if (!isGameOver) botMove(currentTurn);
-                }, 750);
+                if (isRoomHost && players[currentTurn]?.isBot) {
+                    setTimeout(() => {
+                        if (!isGameOver && players[currentTurn]?.isBot) botMove(currentTurn);
+                    }, 750);
+                }
             }
         }
 
@@ -1039,7 +1057,7 @@
             }
 
             lastWinner = winnerIdx;
-            if (winnerIdx === 0) playSound('win'); else playSound('lose');
+            if (winnerIdx === mySeatIndex) playSound('win'); else playSound('lose');
 
             let worstRoundPoints = Infinity;
             let worstCardCount = -1;
@@ -1143,6 +1161,7 @@
 
             renderAll();
             document.getElementById('round-modal').classList.remove('hidden');
+            if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
         }
 
         function createMiniPipEl(val) {
@@ -1231,6 +1250,8 @@
             players.forEach((p, idx) => {
                 const scoreEl = document.getElementById(`score-${idx}`);
                 if (scoreEl) scoreEl.textContent = p.totalScore;
+                const nameEl = document.getElementById(`name-${idx}`);
+                if (nameEl && p.name) nameEl.textContent = p.name.replace(' (Bot)', '').replace(' (Org)', '');
                 const streakEl = document.getElementById(`streak-${idx}`);
                 if (!streakEl) return;
                 if (p.winStreak > 0) {
@@ -1252,20 +1273,22 @@
                 const handEl = document.getElementById(`hand-${b}`);
                 if (!handEl || !players[b]) continue;
                 handEl.innerHTML = '';
-                players[b].hand.forEach(() => {
+                const count = Array.isArray(players[b].hand) ? players[b].hand.length : (players[b].handCount || 0);
+                for (let k = 0; k < count; k++) {
                     const back = document.createElement('div');
                     back.className = b === 2 ? 'domino-back w-5 h-8 sm:w-6 sm:h-9' : 'domino-back w-8 h-5 sm:w-9 sm:h-5';
                     handEl.appendChild(back);
-                });
+                }
             }
 
             const myHandEl = document.getElementById('hand-0');
-            if (!myHandEl || !players[0]) return;
+            if (!myHandEl || !players[mySeatIndex]) return;
             myHandEl.innerHTML = '';
-            players[0].hand.forEach((card, idx) => {
+            const myHand = players[mySeatIndex].hand || [];
+            myHand.forEach((card, idx) => {
                 const cardEl = createDominoEl(card, false, 'normal');
                 const valid = canPlayCard(card);
-                const isMyTurn = (currentTurn === 0 && !isGameOver);
+                const isMyTurn = (currentTurn === mySeatIndex && !isGameOver);
                 const isPlayable = isMyTurn && (valid.left || valid.right);
 
                 if (isPlayable) {
@@ -1273,15 +1296,15 @@
                     if (selectedCardIndex === idx) cardEl.classList.add('selected');
                     cardEl.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        if (board.length === 0) playCard(0, idx, 'right');
+                        if (board.length === 0) playCard(mySeatIndex, idx, 'right');
                         else if (valid.left && valid.right && leftEnd !== rightEnd) {
                             selectedCardIndex = idx;
                             document.getElementById('pick-left').textContent = `⬆️ Atas (${leftEnd})`;
                             document.getElementById('pick-right').textContent = `Bawah (${rightEnd}) ⬇️`;
                             document.getElementById('side-picker').classList.remove('hidden');
                             renderAll();
-                        } else if (valid.left) playCard(0, idx, 'left');
-                        else playCard(0, idx, 'right');
+                        } else if (valid.left) playCard(mySeatIndex, idx, 'left');
+                        else playCard(mySeatIndex, idx, 'right');
                     });
                 } else {
                     cardEl.style.opacity = isMyTurn ? '0.55' : '0.9';
@@ -1511,7 +1534,7 @@
                     };
                     document.getElementById('mode-desc').textContent = descMap[selectedMode] || '';
                     document.getElementById('lobby-subtitle').textContent = subtitleMap[selectedMode] || 'Mode Turnamen';
-                    applySeatMode(getHostDisplayName());
+                    applySeatMode(getHostDisplayName(), lastJoinedGuestNames);
                     renderGuestSlots();
                     if (typeof window.syncRoomLobby === 'function') window.syncRoomLobby();
                 });
@@ -1609,9 +1632,9 @@
         updateRoleBadges();
 
         document.getElementById('start-game-btn').addEventListener('click', () => { if (isRoomHost) startTournament(); });
-        document.getElementById('btn-pass').addEventListener('click', () => { if (currentTurn === 0 && !isGameOver) passTurn(0); });
-        document.getElementById('pick-left').addEventListener('click', () => { if (selectedCardIndex !== null) playCard(0, selectedCardIndex, 'left'); });
-        document.getElementById('pick-right').addEventListener('click', () => { if (selectedCardIndex !== null) playCard(0, selectedCardIndex, 'right'); });
+        document.getElementById('btn-pass').addEventListener('click', () => { if (currentTurn === mySeatIndex && !isGameOver) passTurn(mySeatIndex); });
+        document.getElementById('pick-left').addEventListener('click', () => { if (selectedCardIndex !== null) playCard(mySeatIndex, selectedCardIndex, 'left'); });
+        document.getElementById('pick-right').addEventListener('click', () => { if (selectedCardIndex !== null) playCard(mySeatIndex, selectedCardIndex, 'right'); });
         document.getElementById('pick-cancel').addEventListener('click', () => {
             selectedCardIndex = null;
             document.getElementById('side-picker').classList.add('hidden');
@@ -1852,6 +1875,7 @@
                     hostName: isRoomHost ? playerName : (existingData.hostName || 'Bandar Room'),
                     mode: selectedMode,
                     difficulty: selectedDifficulty,
+                    gameStarted,
                     totalRounds,
                     currentRound,
                     currentTurn,
@@ -1866,7 +1890,8 @@
                         totalScore: p.totalScore,
                         winStreak: p.winStreak,
                         loseStreak: p.loseStreak,
-                        handCount: (p.hand || []).length
+                        handCount: (p.hand || []).length,
+                        hand: isRoomHost ? (p.hand || []) : undefined
                     })),
                     lastChat: extraChat ? {
                         senderUid: currentUser.uid,
@@ -1884,6 +1909,7 @@
             }
         }
 
+        window.pushRoomSnapshot = pushRoomSnapshot;
         window.syncRoomLobby = function () {
             pushRoomSnapshot();
         };
@@ -1956,6 +1982,7 @@
                         }
                         if (typeof data.totalRounds === 'number') {
                             totalRounds = data.totalRounds;
+                            document.getElementById('total-rounds-ui').textContent = totalRounds;
                             document.querySelectorAll('.round-btn').forEach(b => {
                                 const active = Number(b.dataset.rounds) === totalRounds;
                                 b.className = active
@@ -1966,7 +1993,10 @@
                         updateRoleBadges();
                         renderGuestSlots(roster);
 
-                        if (typeof data.currentRound === 'number') currentRound = data.currentRound;
+                        if (typeof data.currentRound === 'number') {
+                            currentRound = data.currentRound;
+                            document.getElementById('current-round-ui').textContent = currentRound;
+                        }
                         if (typeof data.currentTurn === 'number') currentTurn = data.currentTurn;
                         leftEnd = data.leftEnd ?? null;
                         rightEnd = data.rightEnd ?? null;
@@ -1974,17 +2004,33 @@
                             try { board = JSON.parse(data.boardJson); } catch (e) {}
                         }
                         if (Array.isArray(data.playersSummary)) {
-                            data.playersSummary.forEach((ps, idx) => {
-                                if (players[idx]) {
-                                    players[idx].name = ps.name || players[idx].name;
-                                    players[idx].totalScore = ps.totalScore ?? 0;
-                                    players[idx].winStreak = ps.winStreak ?? 0;
-                                    players[idx].loseStreak = ps.loseStreak ?? 0;
-                                }
-                                const nameEl = document.getElementById(`name-${idx}`);
-                                if (nameEl && ps.name) nameEl.textContent = ps.name.replace(' (Bot)', '').replace(' (Org)', '');
-                            });
+                            const myName = getHostDisplayName();
+                            const foundSeat = data.playersSummary.findIndex(ps => ps && !ps.isBot && ps.name === myName);
+                            mySeatIndex = foundSeat >= 0 ? foundSeat : 2;
+
+                            players = data.playersSummary.map((ps, idx) => ({
+                                id: idx,
+                                name: ps.name || `Kursi ${idx + 1}`,
+                                isBot: Boolean(ps.isBot),
+                                totalScore: ps.totalScore ?? 0,
+                                winStreak: ps.winStreak ?? 0,
+                                loseStreak: ps.loseStreak ?? 0,
+                                handCount: ps.handCount ?? 0,
+                                hand: Array.isArray(ps.hand) ? ps.hand : []
+                            }));
                         }
+
+                        if (data.gameStarted) {
+                            gameStarted = true;
+                            document.getElementById('lobby-screen')?.classList.add('hidden');
+                            const statusBadge = document.getElementById('status-badge');
+                            if (statusBadge) {
+                                statusBadge.textContent = currentTurn === mySeatIndex
+                                    ? 'Giliran KAMU! Pilih kartu yang menyala.'
+                                    : `Giliran ${players[currentTurn]?.name || 'Pemain'}...`;
+                            }
+                        }
+
                         if (typeof renderAll === 'function') renderAll();
                         if (typeof updateTurnIndicators === 'function') updateTurnIndicators();
                         setRoomStatus(`✅ Room ${activeRoomCode} • Bandar: ${data.hostName || 'Bandar'} • ${roster.length} tamu`);
@@ -1992,6 +2038,7 @@
                         isApplyingRemote = false;
                     }
                 } else {
+                    applySeatMode(getHostDisplayName(), roster);
                     renderGuestSlots(roster);
                     setRoomStatus(`✅ Room ${activeRoomCode} aktif • ${roster.length} tamu bergabung`);
                 }
