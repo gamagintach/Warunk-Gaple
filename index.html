@@ -32,6 +32,12 @@
             border-color: rgba(255, 255, 255, 0.35);
         }
 
+        /* Kunci lapisan papan agar kartu tidak pernah menembus modal */
+        #board-area, #board-container, #board-cards {
+            position: relative;
+            z-index: 1;
+        }
+
         /* Styling Kartu Domino */
         .domino-card {
             background: linear-gradient(145deg, #fffdf9, #f3ede0);
@@ -334,7 +340,7 @@
                     >
                     <button type="button" id="btn-join-room" class="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-extrabold transition shrink-0">Gabung</button>
                 </div>
-                <!-- Daftar Tamu Join (tampil di layar Bandar & Tamu untuk mode selain 1v3) -->
+                <!-- Daftar Tamu Join -->
                 <div id="host-guests-panel" class="mt-2 pt-2 border-t border-white/10">
                     <div class="flex items-center justify-between text-[10px] font-bold text-emerald-200 mb-1.5">
                         <span id="guest-slot-narrative">Slot tamu menunggu</span>
@@ -378,6 +384,7 @@
                     <span>📜</span> Aturan Poin & Penalti:
                 </div>
                 <p>• Pemenang ronde dapat skor <span class="text-emerald-400 font-bold">0</span>.</p>
+                <p>• Juara 1 ronde: <span class="text-emerald-400 font-bold">+3 poin</span> • Urutan 4 (paling kalah): <span class="text-rose-400 font-bold">-3 poin</span>.</p>
                 <p>• Sisa titik di kartu dihitung <span class="text-rose-400 font-bold">-1 per titik</span>.</p>
                 <p>• Balak Kosong (<span class="font-bold">0|0</span>) nyangkut: <span class="text-rose-400 font-bold">-25 poin</span>.</p>
                 <p>• Hattrick Menang (3x berturut): <span class="text-emerald-400 font-bold">+10 poin</span>.</p>
@@ -418,7 +425,6 @@
 
         <!-- Baris Atas: Bot 2 (Utara / Berhadapan) -->
         <div class="flex flex-col items-center justify-center shrink-0">
-            <!-- Box Notifikasi Giliran (warna terang) tepat di atas pemain utara -->
             <div id="status-badge" class="mb-1.5 px-3 py-0.5 rounded-full bg-amber-50/95 border border-amber-300 text-emerald-950 text-[11px] sm:text-xs font-extrabold shadow-md max-w-[92%] truncate text-center">
                 Menunggu...
             </div>
@@ -449,7 +455,7 @@
                 <div id="hand-1" class="flex flex-col -space-y-4 mt-2 items-center"></div>
             </div>
 
-            <!-- MEJA TENGAH (Area kartu dimainkan) -->
+            <!-- MEJA TENGAH -->
             <div id="board-area" class="relative flex-1 h-full flex flex-col items-center justify-center bg-amber-950/50 rounded-3xl border-2 border-amber-500/20 shadow-inner overflow-hidden transition-colors duration-300">
                 <!-- Info ujung terbuka: Atas di pojok kanan atas -->
                 <div class="absolute top-2 right-3 flex justify-end pointer-events-none z-20">
@@ -459,15 +465,13 @@
                     </div>
                 </div>
 
-                <!-- Notifikasi melayang (misal: LEWAT!) -->
+                <!-- Notifikasi melayang -->
                 <div id="toast-msg" class="absolute top-12 z-30 bg-black/80 text-amber-300 font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full border border-amber-400/50 shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none">
                 </div>
 
                 <!-- Deretan kartu di meja (lurus vertikal + scroll vertikal) -->
                 <div id="board-container" class="w-full h-full flex flex-col items-center overflow-y-auto overflow-x-hidden px-4 py-10">
-                    <div id="board-cards" class="flex flex-col items-center justify-start mx-auto my-auto min-h-max">
-                        <!-- Kartu yang sudah turun akan muncul di sini -->
-                    </div>
+                    <div id="board-cards" class="flex flex-col items-center justify-start mx-auto my-auto min-h-max"></div>
                 </div>
 
                 <!-- Info ujung terbuka: Bawah di pojok kiri bawah -->
@@ -478,7 +482,7 @@
                     </div>
                 </div>
 
-                <!-- Tombol Pilih Sisi (muncul jika kartu bisa ditaruh di atas & bawah) -->
+                <!-- Tombol Pilih Sisi -->
                 <div id="side-picker" class="hidden absolute bottom-3 z-30 flex items-center gap-2 sm:gap-3 bg-emerald-950/95 border-2 border-amber-400 px-3 sm:px-4 py-2 rounded-2xl shadow-2xl">
                     <span class="text-xs font-bold text-amber-200">Taruh di:</span>
                     <button id="pick-left" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-xs transition">⬆️ Atas</button>
@@ -533,18 +537,9 @@
                             <button data-target="3" class="ct-btn px-2 py-0.5 rounded-full bg-emerald-800 text-emerald-100">Cici</button>
                         </div>
                     </div>
-                    <div id="quick-chat-buttons" class="flex flex-wrap justify-center gap-1.5">
-                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Lewat!</button>
-                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Cepat woy!</button>
-                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Bantu dong</button>
-                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Mantap!</button>
-                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Awas 0|0!</button>
-                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Jahat bener</button>
-                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Thx u!</button>
-                    </div>
+                    <div id="quick-chat-buttons" class="flex flex-wrap justify-center gap-1.5"></div>
                 </div>
             </div>
-            <!-- Tangan Kartu Pemain -->
             <div id="hand-0" class="flex items-center justify-center gap-1.5 sm:gap-2.5 flex-wrap pb-2 min-h-[72px] sm:min-h-[84px]"></div>
         </div>
     </main>
@@ -560,7 +555,6 @@
                 <p id="modal-subtitle" class="text-xs text-emerald-200/80 mt-0.5">Kartu habis duluan</p>
             </div>
 
-            <!-- Tabel Skor Ronde & Total -->
             <div class="overflow-hidden rounded-2xl border border-white/10 bg-black/30 mb-5">
                 <table class="w-full text-left text-xs sm:text-sm">
                     <thead class="bg-white/10 text-amber-300 text-[11px] uppercase">
@@ -614,16 +608,12 @@
                 <h2 class="text-lg font-extrabold text-amber-400 flex items-center gap-2">📊 Catatan Meja</h2>
                 <button id="close-notes" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
             </div>
-
-            <!-- Bagian 1: Jumlah Kartu Keluar per Angka (0-6) -->
             <div class="mb-4">
                 <h3 class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">
                     Kartu Turun di Meja (Maks. 7 per angka)
                 </h3>
                 <div id="notes-counts" class="grid grid-cols-7 gap-1.5 text-center"></div>
             </div>
-
-            <!-- Bagian 2: Riwayat Pemain Lewat -->
             <div>
                 <h3 class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">
                     Riwayat Pemain Lewat (Tidak Punya Angka)
@@ -633,7 +623,7 @@
         </div>
     </div>
 
-    <!-- ======================== MODAL KOCOK KARTU (YANG KALAH) ======================== -->
+    <!-- ======================== MODAL KOCOK KARTU ======================== -->
     <div id="shuffle-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
         <div class="bg-emerald-950 border-2 border-amber-400/70 rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center">
             <span id="shuffle-badge" class="inline-block px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold mb-2">
@@ -643,8 +633,6 @@
             <p id="shuffle-desc" class="text-xs text-emerald-100/80 mb-5">
                 Geser kartu ke <b>kiri & kanan</b> 3 kali untuk mengocok!
             </p>
-
-            <!-- Area Swipe / Drag Kartu -->
             <div id="shuffle-area" class="relative h-32 flex items-center justify-center bg-black/30 rounded-2xl border border-dashed border-amber-400/50 mb-4 cursor-grab active:cursor-grabbing overflow-hidden select-none touch-none">
                 <div id="shuffle-deck" class="flex items-center -space-x-6 transition-transform duration-100 pointer-events-none">
                     <div class="domino-back w-12 h-20 transform -rotate-12"></div>
@@ -653,13 +641,10 @@
                     <div class="domino-back w-12 h-20 transform rotate-12"></div>
                 </div>
             </div>
-
-            <!-- Progress bar kocokan -->
             <div class="w-full bg-black/40 rounded-full h-3 mb-2 overflow-hidden border border-white/10">
                 <div id="shuffle-progress" class="bg-gradient-to-r from-amber-500 to-yellow-300 h-full w-0 transition-all duration-200"></div>
             </div>
             <p class="text-xs text-amber-200 font-bold mb-4">Kocokan: <span id="shuffle-count">0</span> / 3</p>
-
             <button id="btn-tap-shuffle" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-sm transition">
                 🔀 Kocok Sekarang (Tap)
             </button>
@@ -668,24 +653,13 @@
 
     <!-- ======================== SCRIPT LOGIKA GAME ======================== -->
     <script>
-        // --- Konstanta & State ---
         const PIP_MAP = {
-            0: [],
-            1: [4],
-            2: [0, 8],
-            3: [0, 4, 8],
-            4: [0, 2, 6, 8],
-            5: [0, 2, 4, 6, 8],
-            6: [0, 2, 3, 5, 6, 8]
+            0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8],
+            4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]
         };
 
         const PLAYER_NAMES = ['Kamu', 'Asep (Bot)', 'Bot Budi', 'Cici'];
-        const PLAYER_NAME_CLASSES = [
-            'text-yellow-300',
-            'text-sky-300',
-            'text-rose-300',
-            'text-green-300'
-        ];
+        const PLAYER_NAME_CLASSES = ['text-yellow-300', 'text-sky-300', 'text-rose-300', 'text-green-300'];
 
         let totalRounds = 5;
         let currentRound = 1;
@@ -707,14 +681,14 @@
         let selectedCardIndex = null;
         let soundEnabled = true;
         let passHistory = { 0: [], 1: [], 2: [], 3: [] };
+        let customPlayerComment = '';
+        let selectedChatTarget = 1;
 
-        // State mini-game kocok kartu
         let shuffleCount = 0;
         let shuffleStartX = 0;
         let shuffleLastDir = null;
         let isShufflingDrag = false;
 
-        // --- Audio Synthesizer (Tone.js) ---
         let synth = null;
         function initAudio() {
             if (!synth && typeof Tone !== 'undefined') {
@@ -725,52 +699,22 @@
             }
         }
 
-        // Render kartu di meja (lurus vertikal, scroll atas-bawah)
-        function renderBoardSnake() {
-            const boardEl = document.getElementById('board-cards');
-            boardEl.innerHTML = '';
-
-            board.forEach((card, i) => {
-                const isDouble = (card.a === card.b);
-                // Kartu normal berdiri (vertikal), balak tidur (horizontal)
-                const el = createDominoEl(card, isDouble, 'board');
-
-                // Cek apakah kartu ini adalah kartu terakhir yang diturunkan oleh pemiliknya
-                const owner = card.owner;
-                if (owner !== undefined && owner !== null && lastPlayedByPlayer[owner] === card) {
-                    el.classList.add(`owner-glow-${owner}`);
-                    el.style.zIndex = 50 + owner;
-                }
-
-                if (i > 0) {
-                    const prevCard = board[i - 1];
-                    const prevIsDouble = (prevCard.a === prevCard.b);
-                    el.style.marginTop = (!isDouble && !prevIsDouble) ? '-18px' : '-4px';
-                    if (!el.className.includes('owner-glow-')) {
-                        el.style.zIndex = i;
-                    }
-                }
-                boardEl.appendChild(el);
-            });
-
-            if (board.length > 0) {
-                document.getElementById('left-end-badge').classList.remove('hidden');
-                document.getElementById('right-end-badge').classList.remove('hidden');
-                const leftValEl = document.getElementById('left-end-val');
-                const rightValEl = document.getElementById('right-end-val');
-                leftValEl.innerHTML = '';
-                rightValEl.innerHTML = '';
-                leftValEl.appendChild(createMiniPipEl(leftEnd));
-                rightValEl.appendChild(createMiniPipEl(rightEnd));
-            }
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') Tone.context.resume();
+                if (type === 'drop') synth.triggerAttackRelease('C3', '16n');
+                if (type === 'pass') synth.triggerAttackRelease('A1', '32n');
+                if (type === 'win') synth.triggerAttackRelease('G4', '8n');
+                if (type === 'lose') synth.triggerAttackRelease('D2', '8n');
+            } catch (e) {}
         }
 
         function generateRoomCode() {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
             let code = '';
-            for (let i = 0; i < 4; i++) {
-                code += chars[Math.floor(Math.random() * chars.length)];
-            }
+            for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
             return code;
         }
 
@@ -813,27 +757,12 @@
             });
             return seats;
         }
-        function playSound(type) {
-            if (!soundEnabled) return;
-            try {
-                initAudio();
-                if (Tone.context.state !== 'running') Tone.context.resume();
-                if (type === 'drop') synth.triggerAttackRelease('C3', '16n');
-                if (type === 'pass') synth.triggerAttackRelease('A1', '32n');
-                if (type === 'win') synth.triggerAttackRelease('G4', '8n');
-                if (type === 'lose') synth.triggerAttackRelease('D2', '8n');
-            } catch (e) {}
-        }
 
-        // --- Pembuatan Deck 28 Kartu Domino ---
         function createDeck() {
             const deck = [];
             for (let i = 0; i <= 6; i++) {
-                for (let j = i; j <= 6; j++) {
-                    deck.push({ a: i, b: j });
-                }
+                for (let j = i; j <= 6; j++) deck.push({ a: i, b: j });
             }
-            // Acak kartu (Fisher-Yates Shuffle)
             for (let i = deck.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -841,7 +770,6 @@
             return deck;
         }
 
-        // --- Mulai Turnamen Baru ---
         function startTournament() {
             initAudio();
             const rawName = (document.getElementById('player-name-input')?.value || '').trim();
@@ -870,7 +798,6 @@
             startRound();
         }
 
-        // --- Mulai Ronde Baru ---
         function startRound() {
             const deck = createDeck();
             board = [];
@@ -880,7 +807,7 @@
             consecutivePasses = 0;
             isGameOver = false;
             selectedCardIndex = null;
-            passHistory = { 0: [], 1: [], 2: [], 3: [] }; // Reset catatan lewat tiap ronde baru
+            passHistory = { 0: [], 1: [], 2: [], 3: [] };
 
             document.getElementById('current-round-ui').textContent = currentRound;
             document.getElementById('round-modal').classList.add('hidden');
@@ -888,12 +815,8 @@
             document.getElementById('left-end-badge').classList.add('hidden');
             document.getElementById('right-end-badge').classList.add('hidden');
 
-            // Bagikan 7 kartu ke tiap pemain
-            for (let i = 0; i < 4; i++) {
-                players[i].hand = deck.slice(i * 7, (i + 1) * 7);
-            }
+            for (let i = 0; i < 4; i++) players[i].hand = deck.slice(i * 7, (i + 1) * 7);
 
-            // Tentukan giliran pertama (pemenang sebelumnya, atau pemegang balak 6|6)
             if (lastWinner !== null) {
                 currentTurn = lastWinner;
             } else {
@@ -912,12 +835,12 @@
             checkTurn();
         }
 
-        // --- Cek Validitas Kartu ---
         function canPlayCard(card) {
             if (board.length === 0) return { left: true, right: true };
-            const matchLeft = (card.a === leftEnd || card.b === leftEnd);
-            const matchRight = (card.a === rightEnd || card.b === rightEnd);
-            return { left: matchLeft, right: matchRight };
+            return {
+                left: (card.a === leftEnd || card.b === leftEnd),
+                right: (card.a === rightEnd || card.b === rightEnd)
+            };
         }
 
         function getPlayableCards(playerIdx) {
@@ -926,7 +849,6 @@
                 .filter(item => item.valid.left || item.valid.right);
         }
 
-        // --- Eksekusi Meletakkan Kartu ---
         function playCard(playerIdx, cardIndex, side) {
             if (isGameOver) return;
             const player = players[playerIdx];
@@ -941,7 +863,6 @@
                 leftEnd = card.a;
                 rightEnd = card.b;
             } else if (side === 'left') {
-                // Pastikan sisi 'b' kartu baru bertemu dengan leftEnd
                 if (card.b === leftEnd) {
                     placedCard = { a: card.a, b: card.b, owner: playerIdx };
                     board.unshift(placedCard);
@@ -952,7 +873,6 @@
                     leftEnd = card.b;
                 }
             } else {
-                // Pastikan sisi 'a' kartu baru bertemu dengan rightEnd
                 if (card.a === rightEnd) {
                     placedCard = { a: card.a, b: card.b, owner: playerIdx };
                     board.push(placedCard);
@@ -965,34 +885,25 @@
             }
 
             lastPlayedByPlayer[playerIdx] = placedCard;
-
             playSound('drop');
             renderAll();
 
-            // Cek apakah pemain ini menang (kartu habis)
             if (player.hand.length === 0) {
                 endRound(playerIdx, 'habis');
                 return;
             }
-
             nextTurn();
         }
 
         function passTurn(playerIdx) {
             if (isGameOver) return;
             consecutivePasses++;
-            // Catat angka ujung terbuka saat pemain ini lewat
-            if (leftEnd !== null && !passHistory[playerIdx].includes(leftEnd)) {
-                passHistory[playerIdx].push(leftEnd);
-            }
-            if (rightEnd !== null && !passHistory[playerIdx].includes(rightEnd)) {
-                passHistory[playerIdx].push(rightEnd);
-            }
+            if (leftEnd !== null && !passHistory[playerIdx].includes(leftEnd)) passHistory[playerIdx].push(leftEnd);
+            if (rightEnd !== null && !passHistory[playerIdx].includes(rightEnd)) passHistory[playerIdx].push(rightEnd);
             playSound('pass');
             showToast(`${players[playerIdx].name} LEWAT!`);
             showChatBubble(playerIdx, 'Lewat!');
 
-            // Jika 4 pemain berturut-turut lewat -> Buntu / Gaple
             if (consecutivePasses >= 4) {
                 endRound(null, 'buntu');
                 return;
@@ -1026,14 +937,12 @@
                 passBtn.classList.add('hidden');
                 statusBadge.textContent = `Giliran ${players[currentTurn].name}...`;
                 renderAll();
-
                 setTimeout(() => {
                     if (!isGameOver) botMove(currentTurn);
                 }, 750);
             }
         }
 
-        // --- Logika AI Bot (3 Level: Amatir, Menengah, Pro) ---
         function botMove(botIdx) {
             if (isGameOver) return;
             const playable = getPlayableCards(botIdx);
@@ -1043,18 +952,15 @@
             }
 
             if (selectedDifficulty === 'amatir') {
-                // Level Amatir: pilih kartu valid secara acak
                 const choice = playable[Math.floor(Math.random() * playable.length)];
                 const sides = [];
                 if (choice.valid.left) sides.push('left');
                 if (choice.valid.right) sides.push('right');
-                const side = sides[Math.floor(Math.random() * sides.length)];
-                playCard(botIdx, choice.index, side);
+                playCard(botIdx, choice.index, sides[Math.floor(Math.random() * sides.length)]);
                 return;
             }
 
             if (selectedDifficulty === 'pro') {
-                // Level Pro: hitung frekuensi angka di tangan + amankan 0|0 + prioritaskan balak & hindari angka yg sering lewat lawan
                 const hand = players[botIdx].hand;
                 const freq = [0, 0, 0, 0, 0, 0, 0];
                 hand.forEach(c => {
@@ -1075,73 +981,55 @@
                     const candidateSides = [];
                     if (item.valid.left) candidateSides.push('left');
                     if (item.valid.right) candidateSides.push('right');
-
                     candidateSides.forEach(side => {
                         let score = (item.card.a + item.card.b) * 1.2;
-                        if (item.card.a === 0 && item.card.b === 0) score += 120; // Wajib buang 0|0
-                        if (item.card.a === item.card.b) score += 12; // Prioritaskan balak
+                        if (item.card.a === 0 && item.card.b === 0) score += 120;
+                        if (item.card.a === item.card.b) score += 12;
                         const nextEnd = getNextEnd(item.card, side);
-                        score += (freq[nextEnd] || 0) * 6; // Buka angka yang banyak di tangan sendiri
-
-                        // Bonus jika ujung baru adalah angka yang tidak dipunyai pemain berikutnya
+                        score += (freq[nextEnd] || 0) * 6;
                         const nextPlayer = (botIdx + 1) % 4;
-                        if (passHistory[nextPlayer] && passHistory[nextPlayer].includes(nextEnd)) {
-                            score += 18;
-                        }
-
+                        if (passHistory[nextPlayer] && passHistory[nextPlayer].includes(nextEnd)) score += 18;
                         if (score > bestScore) {
                             bestScore = score;
                             best = { item, side };
                         }
                     });
                 });
-
                 playCard(botIdx, best.item.index, best.side);
                 return;
             }
 
-            // Level Menengah (Default): prioritaskan buang balak 0|0, lalu titik terbesar
             playable.sort((x, y) => {
                 const isXZeroDouble = (x.card.a === 0 && x.card.b === 0) ? 100 : 0;
                 const isYZeroDouble = (y.card.a === 0 && y.card.b === 0) ? 100 : 0;
                 if (isXZeroDouble !== isYZeroDouble) return isYZeroDouble - isXZeroDouble;
                 return (y.card.a + y.card.b) - (x.card.a + x.card.b);
             });
-
             const choice = playable[0];
-            const side = choice.valid.right ? 'right' : 'left';
-            playCard(botIdx, choice.index, side);
+            playCard(botIdx, choice.index, choice.valid.right ? 'right' : 'left');
         }
 
-        // --- Hitung Sisa Titik & Penalti 0|0 ---
         function calculateHandPenalty(hand, zeroIsDead) {
             let sum = 0;
             let hasZeroDouble = false;
             hand.forEach(c => {
-                if (c.a === 0 && c.b === 0) {
-                    hasZeroDouble = true;
-                } else {
-                    sum += (c.a + c.b);
-                }
+                if (c.a === 0 && c.b === 0) hasZeroDouble = true;
+                else sum += (c.a + c.b);
             });
-            // Penalti Balak Kosong Nyangkut = -25 hanya jika semua kartu 0 lain sudah turun
             const appliedZeroPenalty = hasZeroDouble && zeroIsDead;
             if (appliedZeroPenalty) sum += 25;
             return { totalMinus: sum, hasZeroDouble: appliedZeroPenalty, hasZeroSafe: hasZeroDouble && !zeroIsDead };
         }
 
-        // --- Akhir Ronde & Perhitungan Skor / Hattrick ---
         function endRound(winnerIdx, reason) {
             isGameOver = true;
             document.getElementById('btn-pass').classList.add('hidden');
 
-            // Cek apakah masih ada kartu angka 0 selain 0|0 di tangan pemain mana pun
             const hasOtherZeroInHands = players.some(p =>
                 p.hand.some(c => (c.a === 0 || c.b === 0) && !(c.a === 0 && c.b === 0))
             );
             const zeroIsDead = !hasOtherZeroInHands;
 
-            // Jika buntu, cari yang total titik sisa kartunya paling kecil
             if (reason === 'buntu') {
                 let minPenalty = Infinity;
                 players.forEach((p, idx) => {
@@ -1159,22 +1047,16 @@
             lastWinner = winnerIdx;
             if (winnerIdx === 0) playSound('win'); else playSound('lose');
 
-            // Lacak siapa yang paling parah minusnya (untuk tugas ngocok & streak kalah)
             let worstRoundPoints = Infinity;
             let worstCardCount = -1;
             let worstIdx = 0;
 
-            // 1. Hitung dulu poin dasar tiap pemain & cari siapa jurukunci ronde ini
-            // Tie-breaker: jika minus sama, yang jumlah sisa kartunya lebih banyak jadi jurukunci
             const roundResults = players.map((p, idx) => {
                 const handInfo = calculateHandPenalty(p.hand, zeroIsDead);
                 const roundPoints = (idx === winnerIdx) ? 0 : -handInfo.totalMinus;
                 const cardCount = p.hand.length;
                 if (idx !== winnerIdx) {
-                    if (
-                        roundPoints < worstRoundPoints ||
-                        (roundPoints === worstRoundPoints && cardCount > worstCardCount)
-                    ) {
+                    if (roundPoints < worstRoundPoints || (roundPoints === worstRoundPoints && cardCount > worstCardCount)) {
                         worstRoundPoints = roundPoints;
                         worstCardCount = cardCount;
                         worstIdx = idx;
@@ -1186,21 +1068,22 @@
             const tbody = document.getElementById('round-score-body');
             tbody.innerHTML = '';
 
-            // 2. Terapkan bonus/penalti hattrick berdasarkan pemenang & jurukunci (worstIdx)
+            // Terapkan bonus/penalti juara 1 (+3), urutan 4 (-3), & hattrick
             players.forEach((p, idx) => {
                 let roundPoints = roundResults[idx].roundPoints;
                 const handInfo = roundResults[idx].handInfo;
                 let noteBadges = '';
 
                 if (idx === winnerIdx) {
-                    // Menang ronde
+                    roundPoints += 3;
+                    noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[10px] font-bold">Juara 1 (+3)</span>`;
                     p.winStreak++;
                     p.loseStreak = 0;
 
                     if (p.winStreak === 3) {
-                        roundPoints += 10; // Bonus Hattrick Menang +10
+                        roundPoints += 10;
                         noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-300 text-[10px] font-bold">🔥 Hattrick +10</span>`;
-                        p.winStreak = 0; // Reset setelah dapat bonus
+                        p.winStreak = 0;
                     }
                 } else {
                     p.winStreak = 0;
@@ -1210,23 +1093,22 @@
                         noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 text-[10px] font-bold">0|0 Aman (0)</span>`;
                     }
 
-                    // Hanya yang kalah paling parah (minus terbesar / kartu terbanyak saat seri) yang dihitung loseStreak
                     if (idx === worstIdx) {
+                        roundPoints -= 3;
+                        noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-bold">Urutan 4 (-3)</span>`;
                         p.loseStreak++;
                         if (p.loseStreak === 3) {
-                            roundPoints -= 10; // Penalti Hattrick Jurukunci -10
+                            roundPoints -= 10;
                             noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-600/40 text-rose-200 text-[10px] font-bold">💀 Hattrick -10</span>`;
-                            p.loseStreak = 0; // Reset setelah kena penalti
+                            p.loseStreak = 0;
                         }
                     } else {
-                        // Kalah tapi bukan yang paling parah -> reset streak kalah
                         p.loseStreak = 0;
                     }
                 }
 
                 p.totalScore += roundPoints;
 
-                // Render baris tabel
                 const row = document.createElement('tr');
                 row.className = idx === winnerIdx ? 'bg-emerald-500/15' : '';
                 const ptsColor = roundPoints > 0 ? 'text-emerald-400' : (roundPoints < 0 ? 'text-rose-400' : 'text-amber-300');
@@ -1246,7 +1128,6 @@
                 tbody.appendChild(row);
             });
 
-            // Update teks modal
             const modalTitle = document.getElementById('modal-title');
             const modalSub = document.getElementById('modal-subtitle');
             const nextBtn = document.getElementById('next-round-btn');
@@ -1254,7 +1135,6 @@
 
             if (currentRound >= totalRounds) {
                 isTournamentOver = true;
-                // Cari juara umum
                 const sorted = [...players].sort((a, b) => b.totalScore - a.totalScore);
                 modalBadge.textContent = 'TURNAMEN SELESAI';
                 modalTitle.textContent = `🏆 Juara: ${sorted[0].name}`;
@@ -1272,7 +1152,6 @@
             document.getElementById('round-modal').classList.remove('hidden');
         }
 
-        // --- Render Komponen Domino (SVG-like CSS Grid Pips) ---
         function createMiniPipEl(val) {
             const box = document.createElement('div');
             box.className = `domino-half val-${val}`;
@@ -1294,8 +1173,6 @@
         function createDominoEl(card, isHorizontal = false, size = 'normal') {
             const el = document.createElement('div');
             el.className = `domino-card ${isHorizontal ? 'horizontal' : ''}`;
-
-            // Ukuran responsif
             if (size === 'board') {
                 el.style.width = isHorizontal ? '72px' : '40px';
                 el.style.height = isHorizontal ? '40px' : '72px';
@@ -1318,16 +1195,46 @@
 
             const div = document.createElement('div');
             div.className = 'domino-divider';
-
             el.appendChild(makeHalf(card.a));
             el.appendChild(div);
             el.appendChild(makeHalf(card.b));
             return el;
         }
 
-        // --- Render Seluruh Tampilan ---
+        function renderBoardSnake() {
+            const boardEl = document.getElementById('board-cards');
+            boardEl.innerHTML = '';
+
+            board.forEach((card, i) => {
+                const isDouble = (card.a === card.b);
+                const el = createDominoEl(card, isDouble, 'board');
+                const owner = card.owner;
+                if (owner !== undefined && owner !== null && lastPlayedByPlayer[owner] === card) {
+                    el.classList.add(`owner-glow-${owner}`);
+                    el.style.zIndex = 30 + owner;
+                }
+                if (i > 0) {
+                    const prevCard = board[i - 1];
+                    const prevIsDouble = (prevCard.a === prevCard.b);
+                    el.style.marginTop = (!isDouble && !prevIsDouble) ? '-18px' : '-4px';
+                    if (!el.className.includes('owner-glow-')) el.style.zIndex = i;
+                }
+                boardEl.appendChild(el);
+            });
+
+            if (board.length > 0) {
+                document.getElementById('left-end-badge').classList.remove('hidden');
+                document.getElementById('right-end-badge').classList.remove('hidden');
+                const leftValEl = document.getElementById('left-end-val');
+                const rightValEl = document.getElementById('right-end-val');
+                leftValEl.innerHTML = '';
+                rightValEl.innerHTML = '';
+                leftValEl.appendChild(createMiniPipEl(leftEnd));
+                rightValEl.appendChild(createMiniPipEl(rightEnd));
+            }
+        }
+
         function renderAll() {
-            // Update skor & streak di meja
             players.forEach((p, idx) => {
                 const scoreEl = document.getElementById(`score-${idx}`);
                 if (scoreEl) scoreEl.textContent = p.totalScore;
@@ -1346,10 +1253,8 @@
                 }
             });
 
-            // Render kartu di meja (pola vertikal / ular tangga + illuminate kartu terakhir per pemain)
             renderBoardSnake();
 
-            // Render kartu Bot (tertutup)
             for (let b = 1; b <= 3; b++) {
                 const handEl = document.getElementById(`hand-${b}`);
                 handEl.innerHTML = '';
@@ -1360,7 +1265,6 @@
                 });
             }
 
-            // Render kartu Pemain Asli (Kamu)
             const myHandEl = document.getElementById('hand-0');
             myHandEl.innerHTML = '';
             players[0].hand.forEach((card, idx) => {
@@ -1372,37 +1276,26 @@
                 if (isPlayable) {
                     cardEl.classList.add('playable');
                     if (selectedCardIndex === idx) cardEl.classList.add('selected');
-
                     cardEl.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        if (board.length === 0) {
-                            playCard(0, idx, 'right');
-                        } else if (valid.left && valid.right && leftEnd !== rightEnd) {
-                            // Munculkan pilihan atas atau bawah lengkap dengan angkanya
+                        if (board.length === 0) playCard(0, idx, 'right');
+                        else if (valid.left && valid.right && leftEnd !== rightEnd) {
                             selectedCardIndex = idx;
                             document.getElementById('pick-left').textContent = `⬆️ Atas (${leftEnd})`;
                             document.getElementById('pick-right').textContent = `Bawah (${rightEnd}) ⬇️`;
                             document.getElementById('side-picker').classList.remove('hidden');
                             renderAll();
-                        } else if (valid.left) {
-                            playCard(0, idx, 'left');
-                        } else {
-                            playCard(0, idx, 'right');
-                        }
+                        } else if (valid.left) playCard(0, idx, 'left');
+                        else playCard(0, idx, 'right');
                     });
                 } else {
                     cardEl.style.opacity = isMyTurn ? '0.55' : '0.9';
                     cardEl.style.cursor = 'not-allowed';
-                    // Beri info jika user mengklik kartu yang belum giliran / tidak cocok
                     cardEl.addEventListener('click', () => {
-                        if (!isMyTurn) {
-                            showToast('Tunggu giliran kamu dulu ya!');
-                        } else {
-                            showToast(`Kartu ${card.a}|${card.b} tidak cocok dengan ujung ${leftEnd} atau ${rightEnd}`);
-                        }
+                        if (!isMyTurn) showToast('Tunggu giliran kamu dulu ya!');
+                        else showToast(`Kartu ${card.a}|${card.b} tidak cocok dengan ujung ${leftEnd} atau ${rightEnd}`);
                     });
                 }
-
                 myHandEl.appendChild(cardEl);
             });
         }
@@ -1423,7 +1316,6 @@
             }
         }
 
-        // --- Notifikasi Toast Melayang ---
         let toastTimer = null;
         function showToast(msg) {
             const el = document.getElementById('toast-msg');
@@ -1438,19 +1330,8 @@
             }, 2200);
         }
 
-        // --- Chat Cepat & Ganggu Pemain Lain ---
         const chatTimers = {};
-        let selectedChatTarget = 1;
-        let customPlayerComment = '';
-        const DEFAULT_QUICK_CHATS = [
-            'Lewat!',
-            'Cepat woy!',
-            'Bantu dong',
-            'Mantap!',
-            'Awas 0|0!',
-            'Jahat bener',
-            'Thx u!'
-        ];
+        const DEFAULT_QUICK_CHATS = ['Lewat!', 'Cepat woy!', 'Bantu dong', 'Mantap!', 'Awas 0|0!', 'Jahat bener', 'Thx u!'];
 
         function showChatBubble(playerIdx, text) {
             const el = document.getElementById(`chat-${playerIdx}`);
@@ -1458,9 +1339,7 @@
             el.textContent = text;
             el.classList.remove('hidden');
             clearTimeout(chatTimers[playerIdx]);
-            chatTimers[playerIdx] = setTimeout(() => {
-                el.classList.add('hidden');
-            }, 2200);
+            chatTimers[playerIdx] = setTimeout(() => el.classList.add('hidden'), 2200);
         }
 
         function triggerBotReply(targetIdx, userMsg) {
@@ -1474,8 +1353,7 @@
                 'Thx u!': ['Sama-sama bos!', 'Santai aja!', 'Gas terus!']
             };
             const pool = replies[userMsg] || ['Hehe siap!', 'Gas!', 'Waduh!'];
-            const reply = pool[Math.floor(Math.random() * pool.length)];
-            setTimeout(() => showChatBubble(targetIdx, reply), 650);
+            setTimeout(() => showChatBubble(targetIdx, pool[Math.floor(Math.random() * pool.length)]), 650);
         }
 
         function sendQuickChat(msg) {
@@ -1496,10 +1374,7 @@
             const container = document.getElementById('quick-chat-buttons');
             if (!container) return;
             container.innerHTML = '';
-            const items = customPlayerComment
-                ? [customPlayerComment, ...DEFAULT_QUICK_CHATS]
-                : [...DEFAULT_QUICK_CHATS];
-
+            const items = customPlayerComment ? [customPlayerComment, ...DEFAULT_QUICK_CHATS] : [...DEFAULT_QUICK_CHATS];
             items.forEach((msg, idx) => {
                 const btn = document.createElement('button');
                 const isCustom = Boolean(customPlayerComment && idx === 0);
@@ -1512,183 +1387,19 @@
             });
         }
 
-        function initLobbyControls() {
-            try {
-                document.querySelectorAll('.mode-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        if (btn.disabled) return;
-                        document.querySelectorAll('.mode-btn').forEach(b => {
-                            b.className = 'mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
-                        });
-                        btn.className = 'mode-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow';
-                        selectedMode = btn.dataset.mode || '1v3';
-                        const descMap = {
-                            '1v3': '1 Orang + 3 Bot AI (Asep, Budi, Cici)',
-                            '2v2': '2 Orang (kursi teman simulasi) + 2 Bot AI',
-                            '3v1': '3 Orang (kursi teman simulasi) + 1 Bot AI',
-                            '4v0': '4 Orang penuh (tanpa Bot AI)'
-                        };
-                        const subtitleMap = {
-                            '1v3': 'Mode Turnamen • 1 Pemain vs 3 Bot AI',
-                            '2v2': 'Mode Turnamen • 2 Pemain vs 2 Bot AI',
-                            '3v1': 'Mode Turnamen • 3 Pemain vs 1 Bot AI',
-                            '4v0': 'Mode Turnamen • 4 Pemain (Tanpa Bot)'
-                        };
-                        const descEl = document.getElementById('mode-desc');
-                        const subtitleEl = document.getElementById('lobby-subtitle');
-                        if (descEl) descEl.textContent = descMap[selectedMode] || '';
-                        if (subtitleEl) subtitleEl.textContent = subtitleMap[selectedMode] || 'Mode Turnamen';
-                        const rawName = (document.getElementById('player-name-input')?.value || '').trim();
-                        applySeatMode(rawName.slice(0, 6) || 'Kamu');
-                        renderGuestSlots();
-                    });
-                });
-
-                document.querySelectorAll('.round-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        if (btn.disabled) return;
-                        document.querySelectorAll('.round-btn').forEach(b => {
-                            b.className = 'round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
-                        });
-                        btn.className = 'round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg';
-                        totalRounds = Number(btn.dataset.rounds) || 5;
-                    });
-                });
-
-                document.querySelectorAll('.level-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        if (btn.disabled) return;
-                        document.querySelectorAll('.level-btn').forEach(b => {
-                            b.className = 'level-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
-                        });
-                        btn.className = 'level-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow';
-                        selectedDifficulty = btn.dataset.level || 'menengah';
-                        const levelDescMap = {
-                            amatir: 'Bot main santai, memilih kartu valid secara acak.',
-                            menengah: 'Bot buang kartu besar & amankan balak 0|0.',
-                            pro: 'Bot taktis: hitung kartu tangan & baca lawan yang lewat.'
-                        };
-                        const levelDescEl = document.getElementById('level-desc');
-                        if (levelDescEl) levelDescEl.textContent = levelDescMap[selectedDifficulty] || '';
-                    });
-                });
-
-                document.getElementById('btn-chat')?.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    renderQuickChatButtons();
-                    document.getElementById('quick-chat-popover')?.classList.toggle('hidden');
-                });
-
-                document.querySelectorAll('.ct-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        selectedChatTarget = btn.dataset.target === 'all' ? 'all' : Number(btn.dataset.target);
-                        document.querySelectorAll('.ct-btn').forEach(b => {
-                            b.className = 'ct-btn px-2 py-0.5 rounded-full bg-emerald-800 text-emerald-100';
-                        });
-                        btn.className = 'ct-btn px-2 py-0.5 rounded-full bg-amber-500 text-emerald-950';
-                    });
-                });
-
-                document.addEventListener('click', (e) => {
-                    const popover = document.getElementById('quick-chat-popover');
-                    const chatBtn = document.getElementById('btn-chat');
-                    if (popover && !popover.contains(e.target) && e.target !== chatBtn) {
-                        popover.classList.add('hidden');
-                    }
-                });
-            } catch (err) {
-                const msgEl = document.getElementById('room-status-msg');
-                if (msgEl) msgEl.textContent = 'Error lobi: ' + err.message;
-            }
-        }
-
-        window.addEventListener('error', (e) => {
-            const msgEl = document.getElementById('room-status-msg');
-            if (msgEl) msgEl.textContent = 'JS Error: ' + (e.message || 'terjadi kesalahan');
-        });
-
-        initLobbyControls();
-        renderQuickChatButtons();
-
-        const roomBadgeEl = document.getElementById('room-code-badge');
-        if (roomBadgeEl) roomBadgeEl.textContent = activeRoomCode;
-
-        function updateRoleBadges() {
-            const text = isRoomHost ? 'BANDAR' : 'TAMU';
-            const lobbyEl = document.getElementById('role-badge-lobby');
-            const headerEl = document.getElementById('role-badge-header');
-            if (lobbyEl) lobbyEl.textContent = text;
-            if (headerEl) headerEl.textContent = text;
-
-            // Update tombol pilihan peran Bandar / Tamu
-            document.querySelectorAll('.role-btn').forEach(btn => {
-                const isActive = (btn.dataset.role === 'host') === isRoomHost;
-                btn.className = isActive
-                    ? 'role-btn py-1.5 rounded-xl font-extrabold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition'
-                    : 'role-btn py-1.5 rounded-xl font-extrabold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 text-emerald-100 transition';
-            });
-
-            // Kunci mode pemain & jumlah game jika memilih Tamu
-            const modeBtns = document.querySelectorAll('.mode-btn');
-            const roundBtns = document.querySelectorAll('.round-btn');
-            const levelBtns = document.querySelectorAll('.level-btn');
-            const lockControls = !isRoomHost;
-            modeBtns.forEach(btn => {
-                btn.disabled = lockControls;
-                btn.classList.toggle('opacity-45', lockControls);
-                btn.classList.toggle('cursor-not-allowed', lockControls);
-            });
-            roundBtns.forEach(btn => {
-                btn.disabled = lockControls;
-                btn.classList.toggle('opacity-45', lockControls);
-                btn.classList.toggle('cursor-not-allowed', lockControls);
-            });
-            levelBtns.forEach(btn => {
-                btn.disabled = lockControls;
-                btn.classList.toggle('opacity-45', lockControls);
-                btn.classList.toggle('cursor-not-allowed', lockControls);
-            });
-
-            // Kunci kode room, tombol Salin, dan tombol Mulai Turnamen untuk Tamu
-            const copyBtn = document.getElementById('btn-copy-room');
-            const codeBadge = document.getElementById('room-code-badge');
-            const startBtn = document.getElementById('start-game-btn');
-            if (copyBtn) {
-                copyBtn.disabled = lockControls;
-                copyBtn.classList.toggle('opacity-45', lockControls);
-                copyBtn.classList.toggle('cursor-not-allowed', lockControls);
-            }
-            if (codeBadge) {
-                codeBadge.classList.toggle('opacity-45', lockControls);
-            }
-            if (startBtn) {
-                startBtn.disabled = lockControls;
-                startBtn.textContent = isRoomHost ? 'MULAI TURNAMEN' : 'MENUNGGU DIMULAI';
-                startBtn.classList.toggle('opacity-50', lockControls);
-                startBtn.classList.toggle('cursor-not-allowed', lockControls);
-                startBtn.classList.toggle('btn-glow', isRoomHost);
-            }
-
-            renderGuestSlots();
-        }
-
-        function getMaxGuestSlots() {
-            const map = { '1v3': 0, '2v2': 1, '3v1': 2, '4v0': 3 };
-            return map[selectedMode] ?? 0;
-        }
-
-        function getHostDisplayName() {
-            const rawName = (document.getElementById('player-name-input')?.value || '').trim();
-            return rawName.slice(0, 6) || 'Kamu';
-        }
-
         let lastJoinedGuestNames = [];
         let hasGuestJoinedRoom = false;
 
+        function getMaxGuestSlots() {
+            return { '1v3': 0, '2v2': 1, '3v1': 2, '4v0': 3 }[selectedMode] ?? 0;
+        }
+
+        function getHostDisplayName() {
+            return (document.getElementById('player-name-input')?.value || '').trim().slice(0, 6) || 'Kamu';
+        }
+
         function renderGuestSlots(joinedNames = lastJoinedGuestNames) {
-            if (Array.isArray(joinedNames)) {
-                lastJoinedGuestNames = joinedNames;
-            }
+            if (Array.isArray(joinedNames)) lastJoinedGuestNames = joinedNames;
             const panel = document.getElementById('host-guests-panel');
             const counter = document.getElementById('guest-slot-counter');
             const narrative = document.getElementById('guest-slot-narrative');
@@ -1714,8 +1425,6 @@
                 : `Mode ${selectedMode}: semua ${maxGuests} slot tamu sudah penuh`;
 
             tbody.innerHTML = '';
-
-            // Baris 1: Nama Bandar
             const hostRow = document.createElement('tr');
             hostRow.className = 'bg-amber-500/10';
             hostRow.innerHTML = `
@@ -1725,7 +1434,6 @@
             `;
             tbody.appendChild(hostRow);
 
-            // Baris berikutnya: Tamu 1..N
             for (let i = 0; i < maxGuests; i++) {
                 const tr = document.createElement('tr');
                 const guestName = (!isRoomHost && i === 0) ? hostName : activeGuests[i];
@@ -1746,82 +1454,174 @@
             }
         }
 
-        document.getElementById('player-name-input')?.addEventListener('input', () => {
-            renderGuestSlots();
-        });
+        function updateRoleBadges() {
+            const text = isRoomHost ? 'BANDAR' : 'TAMU';
+            const lobbyEl = document.getElementById('role-badge-lobby');
+            const headerEl = document.getElementById('role-badge-header');
+            if (lobbyEl) lobbyEl.textContent = text;
+            if (headerEl) headerEl.textContent = text;
 
-        document.querySelectorAll('.role-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                isRoomHost = btn.dataset.role === 'host';
-                if (isRoomHost) {
-                    hasGuestJoinedRoom = false;
-                    if (!activeRoomCode) {
-                        activeRoomCode = generateRoomCode();
-                        if (roomBadgeEl) roomBadgeEl.textContent = activeRoomCode;
-                    }
-                } else {
-                    hasGuestJoinedRoom = false;
-                }
-                updateRoleBadges();
-                const msgEl = document.getElementById('room-status-msg');
-                if (msgEl) {
-                    msgEl.textContent = isRoomHost
-                        ? 'Mode BANDAR aktif: kamu bebas mengatur mode pemain & jumlah game.'
-                        : 'Mode TAMU aktif: masukkan kode room lalu tekan Gabung untuk melihat daftar pemain.';
-                }
+            document.querySelectorAll('.role-btn').forEach(btn => {
+                const isActive = (btn.dataset.role === 'host') === isRoomHost;
+                btn.className = isActive
+                    ? 'role-btn py-1.5 rounded-xl font-extrabold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition'
+                    : 'role-btn py-1.5 rounded-xl font-extrabold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 text-emerald-100 transition';
             });
-        });
 
+            const lockControls = !isRoomHost;
+            document.querySelectorAll('.mode-btn, .round-btn, .level-btn').forEach(btn => {
+                btn.disabled = lockControls;
+                btn.classList.toggle('opacity-45', lockControls);
+                btn.classList.toggle('cursor-not-allowed', lockControls);
+            });
+
+            const copyBtn = document.getElementById('btn-copy-room');
+            const codeBadge = document.getElementById('room-code-badge');
+            const startBtn = document.getElementById('start-game-btn');
+            if (copyBtn) {
+                copyBtn.disabled = lockControls;
+                copyBtn.classList.toggle('opacity-45', lockControls);
+                copyBtn.classList.toggle('cursor-not-allowed', lockControls);
+            }
+            if (codeBadge) codeBadge.classList.toggle('opacity-45', lockControls);
+            if (startBtn) {
+                startBtn.disabled = lockControls;
+                startBtn.textContent = isRoomHost ? 'MULAI TURNAMEN' : 'MENUNGGU DIMULAI';
+                startBtn.classList.toggle('opacity-50', lockControls);
+                startBtn.classList.toggle('cursor-not-allowed', lockControls);
+                startBtn.classList.toggle('btn-glow', isRoomHost);
+            }
+            renderGuestSlots();
+        }
+
+        function initLobbyControls() {
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.disabled) return;
+                    document.querySelectorAll('.mode-btn').forEach(b => b.className = 'mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition');
+                    btn.className = 'mode-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow';
+                    selectedMode = btn.dataset.mode || '1v3';
+                    const descMap = {
+                        '1v3': '1 Orang + 3 Bot AI (Asep, Budi, Cici)',
+                        '2v2': '2 Orang (kursi teman simulasi) + 2 Bot AI',
+                        '3v1': '3 Orang (kursi teman simulasi) + 1 Bot AI',
+                        '4v0': '4 Orang penuh (tanpa Bot AI)'
+                    };
+                    const subtitleMap = {
+                        '1v3': 'Mode Turnamen • 1 Pemain vs 3 Bot AI',
+                        '2v2': 'Mode Turnamen • 2 Pemain vs 2 Bot AI',
+                        '3v1': 'Mode Turnamen • 3 Pemain vs 1 Bot AI',
+                        '4v0': 'Mode Turnamen • 4 Pemain (Tanpa Bot)'
+                    };
+                    document.getElementById('mode-desc').textContent = descMap[selectedMode] || '';
+                    document.getElementById('lobby-subtitle').textContent = subtitleMap[selectedMode] || 'Mode Turnamen';
+                    applySeatMode(getHostDisplayName());
+                    renderGuestSlots();
+                });
+            });
+
+            document.querySelectorAll('.round-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.disabled) return;
+                    document.querySelectorAll('.round-btn').forEach(b => b.className = 'round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition');
+                    btn.className = 'round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg';
+                    totalRounds = Number(btn.dataset.rounds) || 5;
+                });
+            });
+
+            document.querySelectorAll('.level-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.disabled) return;
+                    document.querySelectorAll('.level-btn').forEach(b => b.className = 'level-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition');
+                    btn.className = 'level-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow';
+                    selectedDifficulty = btn.dataset.level || 'menengah';
+                    const levelDescMap = {
+                        amatir: 'Bot main santai, memilih kartu valid secara acak.',
+                        menengah: 'Bot buang kartu besar & amankan balak 0|0.',
+                        pro: 'Bot taktis: hitung kartu tangan & baca lawan yang lewat.'
+                    };
+                    document.getElementById('level-desc').textContent = levelDescMap[selectedDifficulty] || '';
+                });
+            });
+
+            document.getElementById('btn-chat')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                renderQuickChatButtons();
+                document.getElementById('quick-chat-popover')?.classList.toggle('hidden');
+            });
+
+            document.querySelectorAll('.ct-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedChatTarget = btn.dataset.target === 'all' ? 'all' : Number(btn.dataset.target);
+                    document.querySelectorAll('.ct-btn').forEach(b => b.className = 'ct-btn px-2 py-0.5 rounded-full bg-emerald-800 text-emerald-100');
+                    btn.className = 'ct-btn px-2 py-0.5 rounded-full bg-amber-500 text-emerald-950';
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                const popover = document.getElementById('quick-chat-popover');
+                const chatBtn = document.getElementById('btn-chat');
+                if (popover && !popover.contains(e.target) && e.target !== chatBtn) popover.classList.add('hidden');
+            });
+
+            document.getElementById('player-name-input')?.addEventListener('input', () => renderGuestSlots());
+
+            document.querySelectorAll('.role-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    isRoomHost = btn.dataset.role === 'host';
+                    hasGuestJoinedRoom = false;
+                    if (isRoomHost && !activeRoomCode) {
+                        activeRoomCode = generateRoomCode();
+                        document.getElementById('room-code-badge').textContent = activeRoomCode;
+                    }
+                    updateRoleBadges();
+                    const msgEl = document.getElementById('room-status-msg');
+                    if (msgEl) {
+                        msgEl.textContent = isRoomHost
+                            ? 'Mode BANDAR aktif: kamu bebas mengatur mode pemain & jumlah game.'
+                            : 'Mode TAMU aktif: masukkan kode room lalu tekan Gabung untuk melihat daftar pemain.';
+                    }
+                });
+            });
+
+            document.getElementById('btn-copy-room')?.addEventListener('click', () => {
+                if (!isRoomHost) return;
+                const tempInput = document.createElement('input');
+                tempInput.value = activeRoomCode;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                try { document.execCommand('copy'); } catch (e) {}
+                document.body.removeChild(tempInput);
+                const msgEl = document.getElementById('room-status-msg');
+                if (msgEl) msgEl.textContent = `Kode room ${activeRoomCode} disalin! Bagikan ke teman.`;
+            });
+
+            document.getElementById('btn-join-room')?.addEventListener('click', () => {
+                const code = (document.getElementById('join-room-input')?.value || '').trim().toUpperCase();
+                const msgEl = document.getElementById('room-status-msg');
+                if (!code) {
+                    if (msgEl) msgEl.textContent = 'Masukkan kode room teman dulu ya.';
+                    return;
+                }
+                activeRoomCode = code;
+                isRoomHost = false;
+                hasGuestJoinedRoom = true;
+                document.getElementById('room-code-badge').textContent = activeRoomCode;
+                updateRoleBadges();
+                if (msgEl) msgEl.textContent = `✅ Sukses join ke room ${code} sebagai TAMU!`;
+                showToast(`Sukses join ke room ${code}!`);
+            });
+        }
+
+        document.getElementById('room-code-badge').textContent = activeRoomCode;
+        initLobbyControls();
+        renderQuickChatButtons();
         updateRoleBadges();
 
-        document.getElementById('btn-copy-room')?.addEventListener('click', () => {
-            if (!isRoomHost) return;
-            const tempInput = document.getElementById('room-code-badge') ? document.createElement('input') : null;
-            if (!tempInput) return;
-            tempInput.value = activeRoomCode;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            try { document.execCommand('copy'); } catch (e) {}
-            document.body.removeChild(tempInput);
-            const msgEl = document.getElementById('room-status-msg');
-            if (msgEl) msgEl.textContent = `Kode room ${activeRoomCode} disalin! Bagikan ke teman.`;
-        });
-
-        document.getElementById('btn-join-room')?.addEventListener('click', () => {
-            const input = document.getElementById('join-room-input');
-            const code = (input?.value || '').trim().toUpperCase();
-            const msgEl = document.getElementById('room-status-msg');
-            if (!code) {
-                if (msgEl) msgEl.textContent = 'Masukkan kode room teman dulu ya.';
-                return;
-            }
-            activeRoomCode = code;
-            isRoomHost = false;
-            hasGuestJoinedRoom = true;
-            if (roomBadgeEl) roomBadgeEl.textContent = activeRoomCode;
-            updateRoleBadges();
-            if (msgEl) {
-                msgEl.textContent = `✅ Sukses join ke room ${code} sebagai TAMU!`;
-            }
-            if (typeof showToast === 'function') {
-                showToast(`Sukses join ke room ${code}!`);
-            }
-        });
-
-        document.getElementById('start-game-btn').addEventListener('click', () => {
-            if (!isRoomHost) return;
-            startTournament();
-        });
-        document.getElementById('btn-pass').addEventListener('click', () => {
-            if (currentTurn === 0 && !isGameOver) passTurn(0);
-        });
-
-        document.getElementById('pick-left').addEventListener('click', () => {
-            if (selectedCardIndex !== null) playCard(0, selectedCardIndex, 'left');
-        });
-        document.getElementById('pick-right').addEventListener('click', () => {
-            if (selectedCardIndex !== null) playCard(0, selectedCardIndex, 'right');
-        });
+        document.getElementById('start-game-btn').addEventListener('click', () => { if (isRoomHost) startTournament(); });
+        document.getElementById('btn-pass').addEventListener('click', () => { if (currentTurn === 0 && !isGameOver) passTurn(0); });
+        document.getElementById('pick-left').addEventListener('click', () => { if (selectedCardIndex !== null) playCard(0, selectedCardIndex, 'left'); });
+        document.getElementById('pick-right').addEventListener('click', () => { if (selectedCardIndex !== null) playCard(0, selectedCardIndex, 'right'); });
         document.getElementById('pick-cancel').addEventListener('click', () => {
             selectedCardIndex = null;
             document.getElementById('side-picker').classList.add('hidden');
@@ -1829,16 +1629,11 @@
         });
 
         document.getElementById('next-round-btn').addEventListener('click', () => {
-            if (isTournamentOver) {
-                document.getElementById('round-modal').classList.add('hidden');
-                document.getElementById('lobby-screen').classList.remove('hidden');
-            } else {
-                document.getElementById('round-modal').classList.add('hidden');
-                openShuffleModal(lastLoser);
-            }
+            document.getElementById('round-modal').classList.add('hidden');
+            if (isTournamentOver) document.getElementById('lobby-screen').classList.remove('hidden');
+            else openShuffleModal(lastLoser);
         });
 
-        // --- Fungsi Mini-Game Kocok Kartu ---
         function openShuffleModal(shufflerIdx) {
             const modal = document.getElementById('shuffle-modal');
             const title = document.getElementById('shuffle-title');
@@ -1857,14 +1652,12 @@
             modal.classList.remove('hidden');
 
             if (shufflerIdx === 0) {
-                // Giliran Kamu Ngocok (wajib usaha!)
                 badge.textContent = 'HUKUMAN KALAH';
                 title.textContent = 'Giliran Kamu Ngocok!';
                 desc.innerHTML = 'Geser kartu ke <b>kiri & kanan</b> 3 kali untuk mengocok!';
                 btnTap.classList.remove('hidden');
                 deckEl.classList.remove('shuffling');
             } else {
-                // Giliran Bot Ngocok (otomatis animasi)
                 badge.textContent = 'MENGOCOK KARTU';
                 title.textContent = `${players[shufflerIdx].name} sedang ngocok...`;
                 desc.textContent = 'Tunggu sebentar ya, kartu lagi diacak.';
@@ -1896,10 +1689,8 @@
             document.getElementById('shuffle-count').textContent = shuffleCount;
             document.getElementById('shuffle-progress').style.width = `${(shuffleCount / 3) * 100}%`;
             playSound('pass');
-
             if (shuffleCount >= 3) {
-                const deckEl = document.getElementById('shuffle-deck');
-                deckEl.style.transform = 'translateX(0px)';
+                document.getElementById('shuffle-deck').style.transform = 'translateX(0px)';
                 showToast('Mantap! Kartu selesai dikocok!');
                 setTimeout(() => {
                     document.getElementById('shuffle-modal').classList.add('hidden');
@@ -1909,7 +1700,6 @@
             }
         }
 
-        // Event Drag/Swipe untuk Area Kocok Kartu
         const shuffleArea = document.getElementById('shuffle-area');
         const shuffleDeck = document.getElementById('shuffle-deck');
 
@@ -1923,14 +1713,8 @@
             const dx = clientX - shuffleStartX;
             const clamped = Math.max(-55, Math.min(55, dx));
             shuffleDeck.style.transform = `translateX(${clamped}px) rotate(${clamped * 0.25}deg)`;
-
-            if (dx > 35 && shuffleLastDir !== 'right') {
-                shuffleLastDir = 'right';
-                registerShuffleStep();
-            } else if (dx < -35 && shuffleLastDir !== 'left') {
-                shuffleLastDir = 'left';
-                registerShuffleStep();
-            }
+            if (dx > 35 && shuffleLastDir !== 'right') { shuffleLastDir = 'right'; registerShuffleStep(); }
+            else if (dx < -35 && shuffleLastDir !== 'left') { shuffleLastDir = 'left'; registerShuffleStep(); }
         }
         function handleShuffleEnd() {
             isShufflingDrag = false;
@@ -1940,7 +1724,6 @@
         shuffleArea.addEventListener('mousedown', (e) => handleShuffleStart(e.clientX));
         window.addEventListener('mousemove', (e) => handleShuffleMove(e.clientX));
         window.addEventListener('mouseup', handleShuffleEnd);
-
         shuffleArea.addEventListener('touchstart', (e) => handleShuffleStart(e.touches[0].clientX), { passive: true });
         shuffleArea.addEventListener('touchmove', (e) => handleShuffleMove(e.touches[0].clientX), { passive: true });
         shuffleArea.addEventListener('touchend', handleShuffleEnd);
@@ -1972,27 +1755,17 @@
             document.getElementById('leaderboard-modal').classList.remove('hidden');
         });
 
-        document.getElementById('close-leaderboard').addEventListener('click', () => {
-            document.getElementById('leaderboard-modal').classList.add('hidden');
-        });
+        document.getElementById('close-leaderboard').addEventListener('click', () => document.getElementById('leaderboard-modal').classList.add('hidden'));
 
-        // --- Tombol & Render Modal Catatan Meja ---
         document.getElementById('btn-notes').addEventListener('click', () => {
-            // 1. Hitung jumlah kemunculan setiap angka (0-6) dari kartu di meja
             const counts = [0, 0, 0, 0, 0, 0, 0];
-            board.forEach(c => {
-                counts[c.a]++;
-                if (c.b !== c.a) counts[c.b]++; // Kartu balak (misal 6|6) hanya dihitung 1 kartu berangka 6
-            });
-
+            board.forEach(c => { counts[c.a]++; if (c.b !== c.a) counts[c.b]++; });
             const countsEl = document.getElementById('notes-counts');
             countsEl.innerHTML = '';
             for (let num = 0; num <= 6; num++) {
                 const isDone = counts[num] >= 7;
                 const col = document.createElement('div');
-                col.className = `flex flex-col items-center p-1.5 rounded-xl border ${
-                    isDone ? 'bg-rose-950/60 border-rose-500/50 opacity-75' : 'bg-black/30 border-white/10'
-                }`;
+                col.className = `flex flex-col items-center p-1.5 rounded-xl border ${isDone ? 'bg-rose-950/60 border-rose-500/50 opacity-75' : 'bg-black/30 border-white/10'}`;
                 col.appendChild(createMiniPipEl(num));
                 const txt = document.createElement('span');
                 txt.className = `text-[11px] font-extrabold mt-1 ${isDone ? 'text-rose-400 line-through' : 'text-amber-300'}`;
@@ -2001,7 +1774,6 @@
                 countsEl.appendChild(col);
             }
 
-            // 2. Render riwayat lewat tiap pemain
             const passesEl = document.getElementById('notes-passes');
             passesEl.innerHTML = '';
             players.forEach((p, idx) => {
@@ -2016,13 +1788,10 @@
                 `;
                 passesEl.appendChild(row);
             });
-
             document.getElementById('notes-modal').classList.remove('hidden');
         });
 
-        document.getElementById('close-notes').addEventListener('click', () => {
-            document.getElementById('notes-modal').classList.add('hidden');
-        });
+        document.getElementById('close-notes').addEventListener('click', () => document.getElementById('notes-modal').classList.add('hidden'));
 
         document.getElementById('btn-sound').addEventListener('click', (e) => {
             soundEnabled = !soundEnabled;
@@ -2033,234 +1802,6 @@
             const isLight = document.body.classList.toggle('theme-light');
             e.target.textContent = isLight ? '🌙' : '☀️';
         });
-    </script>
-
-    <!-- ======================== SINKRONISASI REAL-TIME (FIRESTORE) ======================== -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import {
-            getAuth,
-            signInAnonymously,
-            signInWithCustomToken
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore,
-            doc,
-            setDoc,
-            getDoc,
-            onSnapshot
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'warunk-gaple';
-        const defaultFirebaseConfig = {
-            apiKey: "AIzaSyD9gWGBDWL4GZOHlDUseZHFIPQG6FsMsr4",
-            authDomain: "warunk-gaple.firebaseapp.com",
-            projectId: "warunk-gaple",
-            storageBucket: "warunk-gaple.firebasestorage.app",
-            messagingSenderId: "533434106419",
-            appId: "1:533434106419:web:c1f1cd6796ab7f35f65946"
-        };
-        const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : '';
-        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '';
-
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let unsubscribeRoom = null;
-        let isApplyingRemote = false;
-
-        function setRoomStatus(text) {
-            const msgEl = document.getElementById('room-status-msg');
-            if (msgEl) msgEl.textContent = text;
-        }
-
-        function getRoomDocRef(roomCode) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'gaple_rooms', roomCode);
-        }
-
-        async function initRealtimeAuth() {
-            try {
-                const firebaseConfig = rawConfig ? JSON.parse(rawConfig) : defaultFirebaseConfig;
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                if (initialAuthToken) {
-                    await signInWithCustomToken(auth, initialAuthToken);
-                } else {
-                    await signInAnonymously(auth);
-                }
-                currentUser = auth.currentUser;
-                if (currentUser) {
-                    subscribeToRoom(activeRoomCode);
-                }
-            } catch (err) {
-                console.error('Gagal init sinkronisasi:', err);
-                setRoomStatus('Sinkronisasi real-time gagal dimuat, tetap bisa main lokal.');
-            }
-        }
-
-        async function pushRoomSnapshot(extraChat = null) {
-            if (!db || !currentUser || isApplyingRemote) return;
-            try {
-                const roomRef = getRoomDocRef(activeRoomCode);
-                const playerName = (document.getElementById('player-name-input')?.value || 'Kamu').trim().slice(0, 6) || 'Kamu';
-                const payload = {
-                    roomCode: activeRoomCode,
-                    hostUid: currentUser.uid,
-                    mode: selectedMode,
-                    totalRounds,
-                    currentRound,
-                    currentTurn,
-                    leftEnd,
-                    rightEnd,
-                    boardJson: JSON.stringify(board || []),
-                    playersSummary: (players || []).map(p => ({
-                        id: p.id,
-                        name: p.name,
-                        isBot: p.isBot,
-                        totalScore: p.totalScore,
-                        winStreak: p.winStreak,
-                        loseStreak: p.loseStreak,
-                        handCount: (p.hand || []).length
-                    })),
-                    lastChat: extraChat ? {
-                        senderUid: currentUser.uid,
-                        senderName: playerName,
-                        target: extraChat.target,
-                        message: extraChat.message,
-                        at: Date.now()
-                    } : null,
-                    updatedAt: Date.now()
-                };
-                await setDoc(roomRef, payload, { merge: true });
-            } catch (err) {
-                console.error('Gagal kirim state room:', err);
-            }
-        }
-
-        function subscribeToRoom(roomCode) {
-            if (!db || !currentUser) return;
-            if (typeof unsubscribeRoom === 'function') {
-                unsubscribeRoom();
-                unsubscribeRoom = null;
-            }
-            const roomRef = getRoomDocRef(roomCode);
-            setRoomStatus(`Terhubung real-time ke room ${roomCode} (${isRoomHost ? 'BANDAR' : 'TAMU'}) • ${currentUser.uid}`);
-
-            unsubscribeRoom = onSnapshot(roomRef, (snap) => {
-                if (!snap.exists()) return;
-                const data = snap.data();
-
-                // Sinkronisasi chat cepat & gangguan antar perangkat
-                if (data.lastChat && data.lastChat.senderUid !== currentUser.uid) {
-                    const { message, target } = data.lastChat;
-                    if (target === 'all') {
-                        [1, 2, 3].forEach(idx => showChatBubble(idx, `👀 ${message}`));
-                    } else if (typeof showChatBubble === 'function') {
-                        showChatBubble(Number(target) || 1, `👀 ${message}`);
-                    }
-                    if (typeof showToast === 'function') {
-                        showToast(`${data.lastChat.senderName}: ${message}`);
-                    }
-                }
-
-                // Sinkronisasi papan & skor jika pemain lain memperbarui room
-                if (data.hostUid && data.hostUid !== currentUser.uid && Array.isArray(data.playersSummary)) {
-                    isRoomHost = false;
-                    updateRoleBadges();
-                    isApplyingRemote = true;
-                    try {
-                        if (data.mode && ['1v3', '2v2', '3v1', '4v0'].includes(data.mode)) {
-                            selectedMode = data.mode;
-                            document.querySelectorAll('.mode-btn').forEach(b => {
-                                const active = b.dataset.mode === selectedMode;
-                                b.className = active
-                                    ? 'mode-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow'
-                                    : 'mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
-                            });
-                            updateRoleBadges();
-                        }
-                        if (typeof data.totalRounds === 'number') {
-                            totalRounds = data.totalRounds;
-                            document.querySelectorAll('.round-btn').forEach(b => {
-                                const active = Number(b.dataset.rounds) === totalRounds;
-                                b.className = active
-                                    ? 'round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg'
-                                    : 'round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
-                            });
-                        }
-                        if (typeof data.currentRound === 'number') currentRound = data.currentRound;
-                        if (typeof data.currentTurn === 'number') currentTurn = data.currentTurn;
-                        leftEnd = data.leftEnd ?? null;
-                        rightEnd = data.rightEnd ?? null;
-                        if (data.boardJson) {
-                            board = JSON.parse(data.boardJson);
-                        }
-                        data.playersSummary.forEach((ps, idx) => {
-                            if (players[idx]) {
-                                players[idx].name = ps.name || players[idx].name;
-                                players[idx].totalScore = ps.totalScore ?? 0;
-                                players[idx].winStreak = ps.winStreak ?? 0;
-                                players[idx].loseStreak = ps.loseStreak ?? 0;
-                            }
-                            const nameEl = document.getElementById(`name-${idx}`);
-                            if (nameEl && ps.name) nameEl.textContent = ps.name.replace(' (Bot)', '').replace(' (Org)', '');
-                        });
-                        if (typeof renderAll === 'function') renderAll();
-                        if (typeof updateTurnIndicators === 'function') updateTurnIndicators();
-                    } finally {
-                        isApplyingRemote = false;
-                    }
-                } else if (isRoomHost && Array.isArray(data.playersSummary)) {
-                    const hostName = getHostDisplayName();
-                    const guestNames = data.playersSummary
-                        .filter(ps => ps && !ps.isBot && ps.name && ps.name !== hostName && ps.name !== 'Kamu')
-                        .map(ps => ps.name.replace(' (Org)', ''));
-                    renderGuestSlots(guestNames);
-                }
-            }, (err) => {
-                console.error('Error listener room:', err);
-                setRoomStatus('Koneksi real-time terputus sementara.');
-            });
-        }
-
-        // Hubungkan tombol Gabung Room agar langsung berpindah listener real-time
-        document.getElementById('btn-join-room')?.addEventListener('click', () => {
-            const code = (document.getElementById('join-room-input')?.value || '').trim().toUpperCase();
-            if (code && db && currentUser) {
-                subscribeToRoom(code);
-                const guestName = (document.getElementById('player-name-input')?.value || 'Tamu').trim().slice(0, 6) || 'Tamu';
-                const roomRef = getRoomDocRef(code);
-                getDoc(roomRef).then((snap) => {
-                    const existing = snap.exists() ? (snap.data().playersSummary || []) : [];
-                    const alreadyIn = existing.some(p => p && p.name === guestName);
-                    const updated = alreadyIn ? existing : [...existing, { name: guestName, isBot: false, totalScore: 0, winStreak: 0, loseStreak: 0, handCount: 0 }];
-                    setDoc(roomRef, { playersSummary: updated, updatedAt: Date.now() }, { merge: true });
-                }).catch(() => {});
-            }
-        });
-
-        // Kaitkan kirim state saat mulai turnamen & saat mengirim chat cepat
-        const origStartTournament = window.startTournament;
-        if (typeof origStartTournament === 'function') {
-            window.startTournament = function (...args) {
-                const res = origStartTournament.apply(this, args);
-                pushRoomSnapshot();
-                return res;
-            };
-        }
-
-        const origSendQuickChat = window.sendQuickChat;
-        if (typeof origSendQuickChat === 'function') {
-            window.sendQuickChat = function (msg) {
-                const res = origSendQuickChat.call(this, msg);
-                pushRoomSnapshot({ target: selectedChatTarget, message: msg });
-                return res;
-            };
-        }
-
-        initRealtimeAuth();
     </script>
 </body>
 </html>
