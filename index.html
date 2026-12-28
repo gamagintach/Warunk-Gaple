@@ -1,0 +1,2069 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gaple Tongkrongan - Turnamen & Skor</title>
+    <!-- Tailwind CSS untuk styling modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js untuk efek suara tanpa file eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #064e3b;
+            background-image: radial-gradient(circle at center, #047857 0%, #064e3b 70%, #022c22 100%);
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            touch-action: manipulation;
+            transition: background 0.3s ease;
+        }
+
+        /* Nuansa Meja Terang (Light Mode) */
+        body.theme-light {
+            background-color: #10b981;
+            background-image: radial-gradient(circle at center, #34d399 0%, #059669 65%, #047857 100%);
+        }
+        body.theme-light #board-area {
+            background-color: rgba(255, 255, 255, 0.22);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        /* Styling Kartu Domino */
+        .domino-card {
+            background: linear-gradient(145deg, #fffdf9, #f3ede0);
+            border: 2px solid #d6cbb8;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+
+        .domino-card.horizontal {
+            flex-direction: row;
+        }
+
+        .domino-card.playable {
+            cursor: pointer;
+            border-color: #fbbf24;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.7), 0 6px 10px rgba(0,0,0,0.4);
+        }
+
+        .domino-card.playable:hover {
+            transform: translateY(-10px) scale(1.05);
+        }
+
+        .domino-card.selected {
+            transform: translateY(-14px) scale(1.08);
+            border-color: #34d399;
+            box-shadow: 0 0 16px rgba(52, 211, 153, 0.9), 0 8px 14px rgba(0,0,0,0.5);
+        }
+
+        .domino-half {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            align-items: center;
+            justify-items: center;
+            padding: 4px;
+            box-sizing: border-box;
+            width: 100%;
+            height: 100%;
+        }
+
+        .domino-divider {
+            background-color: #78716c;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+        .domino-card:not(.horizontal) .domino-divider {
+            height: 2px;
+            width: 82%;
+            margin: 0 auto;
+        }
+        .domino-card.horizontal .domino-divider {
+            width: 2px;
+            height: 82%;
+            margin: auto 0;
+        }
+
+        .pip {
+            width: 78%;
+            aspect-ratio: 1 / 1;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b);
+            display: block;
+            visibility: hidden;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.4);
+        }
+
+        .pip.show {
+            visibility: visible;
+        }
+
+        /* Warna & ukuran titik proporsional seperti kartu gaple asli */
+        .domino-half.val-1 {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .val-1 .pip {
+            display: none;
+        }
+        .val-1 .pip.show {
+            display: block;
+            visibility: visible;
+            background: radial-gradient(circle at 30% 30%, #ef4444, #b91c1c);
+            width: 34%;
+            height: auto;
+            aspect-ratio: 1 / 1;
+            flex-shrink: 0;
+        }
+        .val-2 .pip, .val-3 .pip {
+            width: 76%;
+        }
+        .val-4 .pip {
+            width: 86%;
+        }
+        .val-5 .pip {
+            width: 78%;
+        }
+        .val-6 .pip {
+            width: 74%;
+        }
+        .val-2 .pip, .val-4 .pip, .val-6 .pip { background: radial-gradient(circle at 30% 30%, #374151, #111827); }
+        .val-3 .pip, .val-5 .pip { background: radial-gradient(circle at 30% 30%, #1d4ed8, #1e3a8a); }
+
+        /* Kartu belakang bot */
+        .domino-back {
+            background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%);
+            border: 2px solid #fca5a5;
+            border-radius: 6px;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.35);
+        }
+
+        /* Area MejaScrollable horizontal jika kartu panjang */
+        #board-container {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.25) transparent;
+        }
+        #board-container::-webkit-scrollbar {
+            height: 6px;
+        }
+        #board-container::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.25);
+            border-radius: 10px;
+        }
+
+        /* Scrollbar tipis untuk layar lobi di HP */
+        #lobby-screen {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(251, 191, 36, 0.5) transparent;
+            -webkit-overflow-scrolling: touch;
+        }
+        #lobby-screen::-webkit-scrollbar {
+            width: 6px;
+        }
+        #lobby-screen::-webkit-scrollbar-thumb {
+            background: rgba(251, 191, 36, 0.55);
+            border-radius: 999px;
+        }
+
+        /* Animasi kilau tombol */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.5); }
+            50% { box-shadow: 0 0 16px 4px rgba(251, 191, 36, 0.8); }
+        }
+        .btn-glow {
+            animation: pulse-glow 2s infinite;
+        }
+
+        /* Animasi kocok kartu */
+        @keyframes shake-cards {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            25% { transform: translateX(-18px) rotate(-6deg); }
+            75% { transform: translateX(18px) rotate(6deg); }
+        }
+        .shuffling {
+            animation: shake-cards 0.35s infinite ease-in-out;
+        }
+
+        /* Balon chat cepat di atas pemain */
+        .chat-bubble {
+            position: absolute;
+            z-index: 40;
+            background: #fffdf9;
+            color: #064e3b;
+            font-weight: 800;
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 2px solid #fbbf24;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+            white-space: nowrap;
+            pointer-events: none;
+            animation: bubble-pop 0.25s ease-out;
+        }
+        @keyframes bubble-pop {
+            0% { transform: scale(0.6) translateY(6px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col text-white overflow-hidden">
+
+    <!-- ======================== LAYAR LOBI AWAL ======================== -->
+    <div id="lobby-screen" class="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto overscroll-contain">
+        <div class="bg-emerald-950/95 border-2 border-amber-400/60 rounded-3xl p-5 sm:p-6 max-w-md w-full my-auto shadow-2xl text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-2">
+                <span>🎲</span> GAPLE TONGKRONGAN
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white mb-1">Gaple Turnamen</h1>
+            <p id="lobby-subtitle" class="text-emerald-200/80 text-xs sm:text-sm mb-5">Mode Turnamen • 1 Pemain vs 3 Bot AI</p>
+
+            <!-- Input Nama Pemain -->
+            <div class="mb-4 text-left">
+                <label for="player-name-input" class="block text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-1.5">
+                    Nama Pemain <span class="text-emerald-200/60 normal-case font-normal">(maks. 6 huruf)</span>
+                </label>
+                <input
+                    id="player-name-input"
+                    type="text"
+                    maxlength="6"
+                    value="Kamu"
+                    placeholder="Contoh: Budi"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-black/35 border border-emerald-500/50 focus:border-amber-400 focus:outline-none text-white font-bold text-sm placeholder-emerald-200/40 transition"
+                >
+            </div>
+
+            <!-- Input Komen Personalize -->
+            <div class="mb-4 text-left">
+                <label for="player-comment-input" class="block text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-1.5">
+                    Komen Andalan <span class="text-emerald-200/60 normal-case font-normal">(opsional, maks. 18 huruf)</span>
+                </label>
+                <input
+                    id="player-comment-input"
+                    type="text"
+                    maxlength="18"
+                    placeholder="Contoh: hore, sial, kena lu!"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-black/35 border border-emerald-500/50 focus:border-amber-400 focus:outline-none text-white font-semibold text-sm placeholder-emerald-200/40 transition"
+                >
+            </div>
+
+            <!-- Mode Pemain: Person vs Bot -->
+            <div class="mb-4 text-left">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-1.5">
+                    Mode Pemain (4 Kursi)
+                </label>
+                <div class="grid grid-cols-4 gap-1.5" id="mode-selector">
+                    <button type="button" data-mode="1v3" class="mode-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow">1v3</button>
+                    <button type="button" data-mode="2v2" class="mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">2v2</button>
+                    <button type="button" data-mode="3v1" class="mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">3v1</button>
+                    <button type="button" data-mode="4v0" class="mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">4v0</button>
+                </div>
+                <p id="mode-desc" class="text-[11px] text-emerald-200/80 mt-1">1 Orang + 3 Bot AI (Asep, Budi, Cici)</p>
+            </div>
+
+            <!-- Masuk Room / Undang Pemain Lain -->
+            <div class="mb-4 text-left bg-black/30 rounded-2xl p-3 border border-white/10">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                        Room & Undang Teman
+                        <span id="role-badge-lobby" class="px-1.5 py-0.5 rounded bg-amber-500 text-emerald-950 text-[9px] font-extrabold">BANDAR</span>
+                    </span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="room-code-badge" class="px-2 py-0.5 rounded-lg bg-emerald-900 border border-amber-400/50 text-amber-300 font-extrabold text-xs tracking-widest">G7K4</span>
+                        <button type="button" id="btn-copy-room" class="px-2.5 py-0.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-[10px] font-bold transition">Salin</button>
+                    </div>
+                </div>
+                <!-- Pilihan Peran: Bandar atau Tamu -->
+                <div class="grid grid-cols-2 gap-1.5 mb-2" id="role-selector">
+                    <button type="button" data-role="host" class="role-btn py-1.5 rounded-xl font-extrabold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition">
+                        👑 Bandar
+                    </button>
+                    <button type="button" data-role="guest" class="role-btn py-1.5 rounded-xl font-extrabold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 text-emerald-100 transition">
+                        🎟️ Tamu
+                    </button>
+                </div>
+                <div class="flex items-center justify-end gap-1.5">
+                    <input
+                        id="join-room-input"
+                        type="text"
+                        maxlength="6"
+                        placeholder="Kode room"
+                        class="w-28 sm:w-32 px-2.5 py-1.5 rounded-xl bg-black/40 border border-emerald-500/40 focus:border-amber-400 focus:outline-none text-white text-xs font-bold uppercase placeholder-emerald-200/40"
+                    >
+                    <button type="button" id="btn-join-room" class="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-extrabold transition shrink-0">Gabung</button>
+                </div>
+                <!-- Daftar Tamu Join (tampil di layar Bandar & Tamu untuk mode selain 1v3) -->
+                <div id="host-guests-panel" class="mt-2 pt-2 border-t border-white/10">
+                    <div class="flex items-center justify-between text-[10px] font-bold text-emerald-200 mb-1.5">
+                        <span id="guest-slot-narrative">Slot tamu menunggu</span>
+                        <span id="guest-slot-counter" class="text-amber-300">0 / 0</span>
+                    </div>
+                    <div class="overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                        <table class="w-full text-left text-[11px]">
+                            <thead class="bg-white/5 text-emerald-300/90 text-[10px]">
+                                <tr>
+                                    <th class="py-1 px-2 w-16">Kursi</th>
+                                    <th class="py-1 px-2">Nama Pemain</th>
+                                    <th class="py-1 px-2 text-right">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="guest-slots-tbody" class="divide-y divide-white/10"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <p id="room-status-msg" class="text-[10px] text-emerald-200/75 mt-1.5">
+                    Sinkronisasi real-time aktif: bagikan kode room ke teman.
+                </p>
+            </div>
+
+            <!-- Pilih Jumlah Game -->
+            <div class="mb-5 text-left">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-2">
+                    Jumlah Game (Ronde)
+                </label>
+                <div class="grid grid-cols-5 gap-2" id="round-selector">
+                    <button data-rounds="1" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">1</button>
+                    <button data-rounds="3" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">3</button>
+                    <button data-rounds="5" class="round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg">5</button>
+                    <button data-rounds="7" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">7</button>
+                    <button data-rounds="10" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">10</button>
+                </div>
+            </div>
+
+            <!-- Ringkasan Aturan -->
+            <div class="bg-black/30 rounded-2xl p-3.5 text-left text-xs text-emerald-100/90 space-y-1.5 mb-6 border border-white/10">
+                <div class="font-bold text-amber-300 flex items-center gap-1.5">
+                    <span>📜</span> Aturan Poin & Penalti:
+                </div>
+                <p>• Pemenang ronde dapat skor <span class="text-emerald-400 font-bold">0</span>.</p>
+                <p>• Sisa titik di kartu dihitung <span class="text-rose-400 font-bold">-1 per titik</span>.</p>
+                <p>• Balak Kosong (<span class="font-bold">0|0</span>) nyangkut: <span class="text-rose-400 font-bold">-25 poin</span>.</p>
+                <p>• Hattrick Menang (3x berturut): <span class="text-emerald-400 font-bold">+10 poin</span>.</p>
+                <p>• Hattrick Kalah (3x berturut): <span class="text-rose-400 font-bold">-10 poin</span>.</p>
+            </div>
+
+            <button id="start-game-btn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-emerald-950 font-extrabold text-lg shadow-xl transition transform active:scale-95 btn-glow">
+                MULAI TURNAMEN
+            </button>
+        </div>
+    </div>
+
+    <!-- ======================== HEADER INFO ATAS ======================== -->
+    <header class="w-full flex items-center justify-between px-3 py-2 bg-black/30 border-b border-white/10 z-20 shrink-0">
+        <div class="flex items-center gap-2">
+            <span class="bg-amber-500 text-emerald-950 font-extrabold text-xs px-2.5 py-1 rounded-full">
+                GAME <span id="current-round-ui">1</span>/<span id="total-rounds-ui">5</span>
+            </span>
+            <span id="role-badge-header" class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 font-extrabold text-[10px]">
+                BANDAR
+            </span>
+            <span id="status-badge" class="text-xs sm:text-sm font-semibold text-emerald-200 truncate max-w-[180px] sm:max-w-xs">
+                Menunggu...
+            </span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="btn-theme" class="p-1.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-xs transition" title="Ganti Nuansa Meja (Terang/Gelap)">
+                ☀️
+            </button>
+            <button id="btn-leaderboard" class="px-3 py-1.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-xs font-bold flex items-center gap-1 transition">
+                <span>🏆</span> <span class="hidden sm:inline">Klasemen</span>
+            </button>
+            <button id="btn-sound" class="p-1.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-xs transition" title="Suara">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- ======================== AREA MEJA PERMAINAN ======================== -->
+    <main class="relative flex-1 flex flex-col justify-between overflow-hidden p-2 sm:p-4">
+
+        <!-- Baris Atas: Bot 2 (Utara / Berhadapan) -->
+        <div class="flex flex-col items-center justify-center shrink-0">
+            <div id="player-2-box" class="relative flex items-center gap-2 bg-black/35 px-3 py-1 rounded-full border border-white/15 transition-all">
+                <div id="chat-2" class="chat-bubble hidden -bottom-8 left-1/2 -translate-x-1/2"></div>
+                <span class="w-2.5 h-2.5 rounded-full bg-gray-400" id="dot-2"></span>
+                <span class="text-xs font-bold text-amber-200" id="name-2">Bot Budi</span>
+                <span class="text-[11px] bg-black/40 px-1.5 rounded text-emerald-300" id="score-2">0</span>
+                <span class="text-[10px] font-bold px-1.5 rounded hidden" id="streak-2"></span>
+            </div>
+            <div id="hand-2" class="flex items-center justify-center -space-x-2 mt-1.5 h-8 sm:h-9"></div>
+        </div>
+
+        <!-- Baris Tengah: Bot 1 (Kiri), MEJA TENGAH, Bot 3 (Kanan) -->
+        <div class="flex-1 flex items-center justify-between gap-2 my-1 min-h-0">
+
+            <!-- Bot 1 (Barat / Kiri) -->
+            <div class="flex flex-col items-center justify-center shrink-0 w-16 sm:w-20">
+                <div id="player-1-box" class="relative flex flex-col items-center bg-black/35 px-2 py-1.5 rounded-xl border border-white/15 text-center transition-all">
+                    <div id="chat-1" class="chat-bubble hidden -top-8 left-1/2 -translate-x-1/2"></div>
+                    <div class="flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-gray-400" id="dot-1"></span>
+                        <span class="text-[11px] font-bold text-amber-200" id="name-1">Asep</span>
+                    </div>
+                    <span class="text-[10px] bg-black/40 px-1.5 rounded text-emerald-300 mt-0.5" id="score-1">0</span>
+                    <span class="text-[9px] font-bold px-1 rounded mt-0.5 hidden" id="streak-1"></span>
+                </div>
+                <div id="hand-1" class="flex flex-col -space-y-4 mt-2 items-center"></div>
+            </div>
+
+            <!-- MEJA TENGAH (Area kartu dimainkan) -->
+            <div id="board-area" class="relative flex-1 h-full flex flex-col items-center justify-center bg-emerald-900/40 rounded-3xl border-2 border-emerald-500/20 shadow-inner overflow-hidden transition-colors duration-300">
+                <!-- Info ujung terbuka -->
+                <div class="absolute top-2 left-3 right-3 flex justify-between pointer-events-none">
+                    <div id="left-end-badge" class="hidden flex items-center gap-1.5 bg-black/55 backdrop-blur-sm border border-amber-400/50 text-amber-300 text-xs font-extrabold px-2 py-1 rounded-xl shadow-lg">
+                        <span>Kiri:</span>
+                        <span id="left-end-val" class="inline-flex items-center justify-center"></span>
+                    </div>
+                    <div id="right-end-badge" class="hidden flex items-center gap-1.5 bg-black/55 backdrop-blur-sm border border-amber-400/50 text-amber-300 text-xs font-extrabold px-2 py-1 rounded-xl shadow-lg">
+                        <span>Kanan:</span>
+                        <span id="right-end-val" class="inline-flex items-center justify-center"></span>
+                    </div>
+                </div>
+
+                <!-- Notifikasi melayang (misal: LEWAT!) -->
+                <div id="toast-msg" class="absolute top-10 z-30 bg-black/80 text-amber-300 font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full border border-amber-400/50 shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none">
+                </div>
+
+                <!-- Deretan kartu di meja -->
+                <div id="board-container" class="w-full h-full flex items-center overflow-x-auto px-6 py-4">
+                    <div id="board-cards" class="flex items-center justify-center mx-auto min-w-max">
+                        <!-- Kartu yang sudah turun akan muncul di sini -->
+                    </div>
+                </div>
+
+                <!-- Tombol Pilih Sisi (muncul jika kartu bisa ditaruh di kiri & kanan) -->
+                <div id="side-picker" class="hidden absolute bottom-3 z-30 flex items-center gap-2 sm:gap-3 bg-emerald-950/95 border-2 border-amber-400 px-3 sm:px-4 py-2 rounded-2xl shadow-2xl">
+                    <span class="text-xs font-bold text-amber-200">Taruh di:</span>
+                    <button id="pick-left" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-xs transition">⬅️ Kiri</button>
+                    <button id="pick-right" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-xs transition">Kanan ➡️</button>
+                    <button id="pick-cancel" class="px-2 py-1.5 rounded-xl bg-gray-700 hover:bg-gray-600 text-white text-xs">✕</button>
+                </div>
+            </div>
+
+            <!-- Bot 3 (Timur / Kanan) -->
+            <div class="flex flex-col items-center justify-center shrink-0 w-16 sm:w-20">
+                <div id="player-3-box" class="relative flex flex-col items-center bg-black/35 px-2 py-1.5 rounded-xl border border-white/15 text-center transition-all">
+                    <div id="chat-3" class="chat-bubble hidden -top-8 left-1/2 -translate-x-1/2"></div>
+                    <div class="flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-gray-400" id="dot-3"></span>
+                        <span class="text-[11px] font-bold text-amber-200" id="name-3">Cici</span>
+                    </div>
+                    <span class="text-[10px] bg-black/40 px-1.5 rounded text-emerald-300 mt-0.5" id="score-3">0</span>
+                    <span class="text-[9px] font-bold px-1 rounded mt-0.5 hidden" id="streak-3"></span>
+                </div>
+                <div id="hand-3" class="flex flex-col -space-y-4 mt-2 items-center"></div>
+            </div>
+        </div>
+
+        <!-- Baris Bawah: PEMAIN ASLI (Kamu) -->
+        <div class="flex flex-col items-center justify-end shrink-0 pt-1">
+            <div class="relative flex items-center gap-2 sm:gap-3 mb-2">
+                <div id="chat-0" class="chat-bubble hidden -top-9 left-10"></div>
+                <div id="player-0-box" class="flex items-center gap-2 bg-black/45 px-3.5 py-1 rounded-full border border-emerald-400/40 transition-all">
+                    <span class="w-2.5 h-2.5 rounded-full bg-gray-400" id="dot-0"></span>
+                    <span class="text-xs sm:text-sm font-extrabold text-white" id="name-0">Kamu</span>
+                    <span class="text-xs bg-emerald-900/80 px-2 py-0.5 rounded-full text-amber-300 font-bold" id="score-0">0</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full hidden" id="streak-0"></span>
+                </div>
+                <button id="btn-chat" class="w-8 h-8 rounded-full bg-amber-500/90 hover:bg-amber-400 text-emerald-950 border border-amber-200 text-sm flex items-center justify-center shadow-lg transition transform active:scale-95" title="Chat Cepat Tongkrongan">
+                    💬
+                </button>
+                <button id="btn-notes" class="w-8 h-8 rounded-full bg-emerald-800/90 hover:bg-emerald-700 border border-amber-400/50 text-sm flex items-center justify-center shadow-lg transition transform active:scale-95" title="Catatan Kartu & Lewat">
+                    📊
+                </button>
+                <button id="btn-pass" class="hidden px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs shadow-lg transition transform active:scale-95">
+                    LEWAT (PASS)
+                </button>
+
+                <!-- Popover Pilihan Chat Cepat -->
+                <div id="quick-chat-popover" class="hidden absolute bottom-11 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 bg-emerald-950/95 border-2 border-amber-400/70 p-2.5 rounded-2xl shadow-2xl w-72">
+                    <div class="flex items-center justify-between gap-1 text-[10px] font-bold text-emerald-200">
+                        <span>Ganggu:</span>
+                        <div class="flex flex-wrap gap-1" id="chat-target-group">
+                            <button data-target="all" class="ct-btn px-2 py-0.5 rounded-full bg-emerald-800 text-emerald-100">All</button>
+                            <button data-target="1" class="ct-btn px-2 py-0.5 rounded-full bg-amber-500 text-emerald-950">Asep</button>
+                            <button data-target="2" class="ct-btn px-2 py-0.5 rounded-full bg-emerald-800 text-emerald-100">Budi</button>
+                            <button data-target="3" class="ct-btn px-2 py-0.5 rounded-full bg-emerald-800 text-emerald-100">Cici</button>
+                        </div>
+                    </div>
+                    <div id="quick-chat-buttons" class="flex flex-wrap justify-center gap-1.5">
+                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Lewat!</button>
+                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Cepat woy!</button>
+                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Bantu dong</button>
+                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Mantap!</button>
+                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Awas 0|0!</button>
+                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Jahat bener</button>
+                        <button class="qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition">Thx u!</button>
+                    </div>
+                </div>
+            </div>
+            <!-- Tangan Kartu Pemain -->
+            <div id="hand-0" class="flex items-center justify-center gap-1.5 sm:gap-2.5 flex-wrap pb-1 min-h-[76px] sm:min-h-[88px]"></div>
+        </div>
+    </main>
+
+    <!-- ======================== MODAL HASIL RONDE / SKOR ======================== -->
+    <div id="round-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-emerald-950 border-2 border-amber-400/60 rounded-3xl p-5 sm:p-6 max-w-lg w-full shadow-2xl">
+            <div class="text-center mb-4">
+                <span id="modal-badge" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-1">
+                    RONDE SELESAI
+                </span>
+                <h2 id="modal-title" class="text-2xl font-extrabold text-white">Kamu Menang!</h2>
+                <p id="modal-subtitle" class="text-xs text-emerald-200/80 mt-0.5">Kartu habis duluan</p>
+            </div>
+
+            <!-- Tabel Skor Ronde & Total -->
+            <div class="overflow-hidden rounded-2xl border border-white/10 bg-black/30 mb-5">
+                <table class="w-full text-left text-xs sm:text-sm">
+                    <thead class="bg-white/10 text-amber-300 text-[11px] uppercase">
+                        <tr>
+                            <th class="py-2.5 px-3">Pemain</th>
+                            <th class="py-2.5 px-2 text-center">Sisa Kartu</th>
+                            <th class="py-2.5 px-2 text-center">Poin Ronde</th>
+                            <th class="py-2.5 px-3 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="round-score-body" class="divide-y divide-white/10"></tbody>
+                </table>
+            </div>
+
+            <button id="next-round-btn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-emerald-950 font-extrabold text-base shadow-lg transition transform active:scale-95">
+                LANJUT GAME BERIKUTNYA
+            </button>
+        </div>
+    </div>
+
+    <!-- ======================== MODAL LEADERBOARD ======================== -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-emerald-950 border-2 border-emerald-400/50 rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-extrabold text-amber-400 flex items-center gap-2">🏆 Klasemen Turnamen</h2>
+                <button id="close-leaderboard" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
+            </div>
+            <div class="overflow-hidden rounded-2xl border border-white/10 bg-black/30 mb-4">
+                <table class="w-full text-left text-xs sm:text-sm">
+                    <thead class="bg-white/10 text-emerald-300 text-[11px] uppercase">
+                        <tr>
+                            <th class="py-2.5 px-3">#</th>
+                            <th class="py-2.5 px-2">Pemain</th>
+                            <th class="py-2.5 px-2 text-center">Streak</th>
+                            <th class="py-2.5 px-3 text-right">Total Skor</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body" class="divide-y divide-white/10"></tbody>
+                </table>
+            </div>
+            <p class="text-[11px] text-center text-emerald-200/70">
+                Pemenang turnamen adalah pemain dengan total skor tertinggi (minus paling sedikit).
+            </p>
+        </div>
+    </div>
+
+    <!-- ======================== MODAL CATATAN KARTU & LEWAT ======================== -->
+    <div id="notes-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-emerald-950 border-2 border-amber-400/50 rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-extrabold text-amber-400 flex items-center gap-2">📊 Catatan Meja</h2>
+                <button id="close-notes" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
+            </div>
+
+            <!-- Bagian 1: Jumlah Kartu Keluar per Angka (0-6) -->
+            <div class="mb-4">
+                <h3 class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">
+                    Kartu Turun di Meja (Maks. 7 per angka)
+                </h3>
+                <div id="notes-counts" class="grid grid-cols-7 gap-1.5 text-center"></div>
+            </div>
+
+            <!-- Bagian 2: Riwayat Pemain Lewat -->
+            <div>
+                <h3 class="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-2">
+                    Riwayat Pemain Lewat (Tidak Punya Angka)
+                </h3>
+                <div id="notes-passes" class="space-y-1.5 text-xs"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================== MODAL KOCOK KARTU (YANG KALAH) ======================== -->
+    <div id="shuffle-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="bg-emerald-950 border-2 border-amber-400/70 rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center">
+            <span id="shuffle-badge" class="inline-block px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold mb-2">
+                HUKUMAN KALAH
+            </span>
+            <h2 id="shuffle-title" class="text-xl font-extrabold text-amber-300 mb-1">Giliran Kamu Ngocok!</h2>
+            <p id="shuffle-desc" class="text-xs text-emerald-100/80 mb-5">
+                Geser kartu ke <b>kiri & kanan</b> 3 kali untuk mengocok!
+            </p>
+
+            <!-- Area Swipe / Drag Kartu -->
+            <div id="shuffle-area" class="relative h-32 flex items-center justify-center bg-black/30 rounded-2xl border border-dashed border-amber-400/50 mb-4 cursor-grab active:cursor-grabbing overflow-hidden select-none touch-none">
+                <div id="shuffle-deck" class="flex items-center -space-x-6 transition-transform duration-100 pointer-events-none">
+                    <div class="domino-back w-12 h-20 transform -rotate-12"></div>
+                    <div class="domino-back w-12 h-20 transform -rotate-3"></div>
+                    <div class="domino-back w-12 h-20 transform rotate-6"></div>
+                    <div class="domino-back w-12 h-20 transform rotate-12"></div>
+                </div>
+            </div>
+
+            <!-- Progress bar kocokan -->
+            <div class="w-full bg-black/40 rounded-full h-3 mb-2 overflow-hidden border border-white/10">
+                <div id="shuffle-progress" class="bg-gradient-to-r from-amber-500 to-emerald-400 h-full w-0 transition-all duration-200"></div>
+            </div>
+            <div class="text-xs font-bold text-amber-200 mb-4">
+                Progres: <span id="shuffle-count">0</span> / 3 Kocokan
+            </div>
+
+            <!-- Tombol alternatif jika mau tap cepat -->
+            <button id="btn-tap-shuffle" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-sm shadow-lg transition active:scale-95">
+                ⇄ GESER / KOCOK KARTU
+            </button>
+        </div>
+    </div>
+
+    <!-- ======================== LOGIKA GAME GAPLE ======================== -->
+    <script>
+        // --- State & Konfigurasi ---
+        const PLAYER_NAMES = ['Kamu', 'Asep (Bot)', 'Budi (Bot)', 'Cici (Bot)'];
+        let totalRounds = 5;
+        let currentRound = 1;
+        let soundEnabled = true;
+        let selectedMode = '1v3';
+        let activeRoomCode = generateRoomCode();
+        let isRoomHost = true;
+        let players = [];
+        let board = [];
+        let leftEnd = null;
+        let rightEnd = null;
+        let currentTurn = 0;
+        let consecutivePasses = 0;
+        let isGameOver = false;
+        let isTournamentOver = false;
+        let lastWinner = null;
+        let lastLoser = 0;
+        let selectedCardIndex = null;
+        let passHistory = { 0: [], 1: [], 2: [], 3: [] };
+        let shuffleCount = 0;
+        let shuffleLastDir = null;
+        let isShufflingDrag = false;
+        let shuffleStartX = 0;
+        let synth = null;
+
+        const PIP_MAP = {
+            0: [],
+            1: [4],
+            2: [0, 8],
+            3: [0, 4, 8],
+            4: [0, 2, 6, 8],
+            5: [0, 2, 4, 6, 8],
+            6: [0, 2, 3, 5, 6, 8]
+        };
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.MembraneSynth().toDestination();
+            }
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return code;
+        }
+
+        function applySeatMode(playerName) {
+            const modeConfig = {
+                '1v3': [
+                    { name: playerName, isBot: false, label: playerName },
+                    { name: 'Asep (Bot)', isBot: true, label: 'Asep' },
+                    { name: 'Budi (Bot)', isBot: true, label: 'Bot Budi' },
+                    { name: 'Cici (Bot)', isBot: true, label: 'Cici' }
+                ],
+                '2v2': [
+                    { name: playerName, isBot: false, label: playerName },
+                    { name: 'Asep (Bot)', isBot: true, label: 'Asep' },
+                    { name: 'Rina (Org)', isBot: false, label: 'Rina' },
+                    { name: 'Cici (Bot)', isBot: true, label: 'Cici' }
+                ],
+                '3v1': [
+                    { name: playerName, isBot: false, label: playerName },
+                    { name: 'Rina (Org)', isBot: false, label: 'Rina' },
+                    { name: 'Dika (Org)', isBot: false, label: 'Dika' },
+                    { name: 'Cici (Bot)', isBot: true, label: 'Cici' }
+                ],
+                '4v0': [
+                    { name: playerName, isBot: false, label: playerName },
+                    { name: 'Rina (Org)', isBot: false, label: 'Rina' },
+                    { name: 'Dika (Org)', isBot: false, label: 'Dika' },
+                    { name: 'Tono (Org)', isBot: false, label: 'Tono' }
+                ]
+            };
+            const seats = modeConfig[selectedMode] || modeConfig['1v3'];
+            seats.forEach((seat, i) => {
+                PLAYER_NAMES[i] = seat.name;
+                const el = document.getElementById(`name-${i}`);
+                if (el) el.textContent = seat.label;
+            });
+            return seats;
+        }
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') Tone.context.resume();
+                if (type === 'drop') synth.triggerAttackRelease('C3', '16n');
+                if (type === 'pass') synth.triggerAttackRelease('A1', '32n');
+                if (type === 'win') synth.triggerAttackRelease('G4', '8n');
+                if (type === 'lose') synth.triggerAttackRelease('D2', '8n');
+            } catch (e) {}
+        }
+
+        // --- Pembuatan Deck 28 Kartu Domino ---
+        function createDeck() {
+            const deck = [];
+            for (let i = 0; i <= 6; i++) {
+                for (let j = i; j <= 6; j++) {
+                    deck.push({ a: i, b: j });
+                }
+            }
+            // Acak kartu (Fisher-Yates Shuffle)
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        // --- Mulai Turnamen Baru ---
+        function startTournament() {
+            initAudio();
+            const rawName = (document.getElementById('player-name-input')?.value || '').trim();
+            const playerName = rawName.slice(0, 6) || 'Kamu';
+            const seats = applySeatMode(playerName);
+
+            const rawComment = (document.getElementById('player-comment-input')?.value || '').trim();
+            customPlayerComment = rawComment.slice(0, 18);
+            renderQuickChatButtons();
+
+            currentRound = 1;
+            isTournamentOver = false;
+            lastWinner = null;
+            players = seats.map((seat, idx) => ({
+                id: idx,
+                name: seat.name,
+                isBot: seat.isBot,
+                hand: [],
+                totalScore: 0,
+                winStreak: 0,
+                loseStreak: 0,
+                history: []
+            }));
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('total-rounds-ui').textContent = totalRounds;
+            startRound();
+        }
+
+        // --- Mulai Ronde Baru ---
+        function startRound() {
+            const deck = createDeck();
+            board = [];
+            leftEnd = null;
+            rightEnd = null;
+            consecutivePasses = 0;
+            isGameOver = false;
+            selectedCardIndex = null;
+            passHistory = { 0: [], 1: [], 2: [], 3: [] }; // Reset catatan lewat tiap ronde baru
+
+            document.getElementById('current-round-ui').textContent = currentRound;
+            document.getElementById('round-modal').classList.add('hidden');
+            document.getElementById('side-picker').classList.add('hidden');
+            document.getElementById('left-end-badge').classList.add('hidden');
+            document.getElementById('right-end-badge').classList.add('hidden');
+
+            // Bagikan 7 kartu ke tiap pemain
+            for (let i = 0; i < 4; i++) {
+                players[i].hand = deck.slice(i * 7, (i + 1) * 7);
+            }
+
+            // Tentukan giliran pertama (pemenang sebelumnya, atau pemegang balak 6|6)
+            if (lastWinner !== null) {
+                currentTurn = lastWinner;
+            } else {
+                let starter = 0;
+                for (let i = 0; i < 4; i++) {
+                    if (players[i].hand.some(c => c.a === 6 && c.b === 6)) {
+                        starter = i;
+                        break;
+                    }
+                }
+                currentTurn = starter;
+            }
+
+            renderAll();
+            showToast(`Game ${currentRound} dimulai! ${players[currentTurn].name} jalan dulu.`);
+            checkTurn();
+        }
+
+        // --- Cek Validitas Kartu ---
+        function canPlayCard(card) {
+            if (board.length === 0) return { left: true, right: true };
+            const matchLeft = (card.a === leftEnd || card.b === leftEnd);
+            const matchRight = (card.a === rightEnd || card.b === rightEnd);
+            return { left: matchLeft, right: matchRight };
+        }
+
+        function getPlayableCards(playerIdx) {
+            return players[playerIdx].hand
+                .map((card, index) => ({ card, index, valid: canPlayCard(card) }))
+                .filter(item => item.valid.left || item.valid.right);
+        }
+
+        // --- Eksekusi Meletakkan Kartu ---
+        function playCard(playerIdx, cardIndex, side) {
+            if (isGameOver) return;
+            const player = players[playerIdx];
+            const card = player.hand.splice(cardIndex, 1)[0];
+            consecutivePasses = 0;
+            selectedCardIndex = null;
+            document.getElementById('side-picker').classList.add('hidden');
+
+            if (board.length === 0) {
+                board.push({ a: card.a, b: card.b });
+                leftEnd = card.a;
+                rightEnd = card.b;
+            } else if (side === 'left') {
+                // Pastikan sisi 'b' kartu baru bertemu dengan leftEnd
+                if (card.b === leftEnd) {
+                    board.unshift({ a: card.a, b: card.b });
+                    leftEnd = card.a;
+                } else {
+                    board.unshift({ a: card.b, b: card.a });
+                    leftEnd = card.b;
+                }
+            } else {
+                // Pastikan sisi 'a' kartu baru bertemu dengan rightEnd
+                if (card.a === rightEnd) {
+                    board.push({ a: card.a, b: card.b });
+                    rightEnd = card.b;
+                } else {
+                    board.push({ a: card.b, b: card.a });
+                    rightEnd = card.a;
+                }
+            }
+
+            playSound('drop');
+            renderAll();
+
+            // Cek apakah pemain ini menang (kartu habis)
+            if (player.hand.length === 0) {
+                endRound(playerIdx, 'habis');
+                return;
+            }
+
+            // Giliran berikutnya
+            currentTurn = (currentTurn + 1) % 4;
+            checkTurn();
+        }
+
+        // --- Eksekusi Lewat (Pass) ---
+        function passTurn(playerIdx) {
+            if (isGameOver) return;
+            consecutivePasses++;
+            // Catat angka ujung terbuka saat pemain ini lewat
+            if (leftEnd !== null && !passHistory[playerIdx].includes(leftEnd)) {
+                passHistory[playerIdx].push(leftEnd);
+            }
+            if (rightEnd !== null && !passHistory[playerIdx].includes(rightEnd)) {
+                passHistory[playerIdx].push(rightEnd);
+            }
+            playSound('pass');
+            showToast(`${players[playerIdx].name} LEWAT!`);
+            showChatBubble(playerIdx, 'Lewat! 😅');
+
+            // Jika 4 pemain berturut-turut lewat -> Gaple / Buntu
+            if (consecutivePasses >= 4) {
+                endRound(null, 'buntu');
+                return;
+            }
+
+            currentTurn = (currentTurn + 1) % 4;
+            renderAll();
+            checkTurn();
+        }
+
+        // --- Atur Alur Giliran ---
+        function checkTurn() {
+            renderAll(); // Pastikan tampilan & tanda kuning kartu selalu ter-update
+            updateTurnIndicators();
+            const statusBadge = document.getElementById('status-badge');
+            const passBtn = document.getElementById('btn-pass');
+
+            if (currentTurn === 0) {
+                const playable = getPlayableCards(0);
+                statusBadge.textContent = playable.length > 0 ? 'Giliran Kamu: Pilih kartu kuning' : 'Tidak ada kartu cocok!';
+                if (playable.length === 0) {
+                    passBtn.classList.remove('hidden');
+                } else {
+                    passBtn.classList.add('hidden');
+                }
+            } else {
+                passBtn.classList.add('hidden');
+                statusBadge.textContent = `Giliran ${players[currentTurn].name}...`;
+                setTimeout(() => botMove(currentTurn), 750);
+            }
+        }
+
+        // --- Logika AI Bot Sederhana (Taktis Ringan) ---
+        function botMove(botIdx) {
+            if (isGameOver) return;
+            const playable = getPlayableCards(botIdx);
+            if (playable.length === 0) {
+                passTurn(botIdx);
+                return;
+            }
+
+            // Prioritaskan buang balak 0|0 (biar gak kena -25), atau kartu dengan titik terbesar
+            playable.sort((x, y) => {
+                const isXZeroDouble = (x.card.a === 0 && x.card.b === 0) ? 100 : 0;
+                const isYZeroDouble = (y.card.a === 0 && y.card.b === 0) ? 100 : 0;
+                if (isXZeroDouble !== isYZeroDouble) return isYZeroDouble - isXZeroDouble;
+                return (y.card.a + y.card.b) - (x.card.a + x.card.b);
+            });
+
+            const choice = playable[0];
+            const side = choice.valid.right ? 'right' : 'left';
+            playCard(botIdx, choice.index, side);
+        }
+
+        // --- Hitung Sisa Titik & Penalti 0|0 ---
+        function calculateHandPenalty(hand, zeroIsDead) {
+            let sum = 0;
+            let hasZeroDouble = false;
+            hand.forEach(c => {
+                if (c.a === 0 && c.b === 0) {
+                    hasZeroDouble = true;
+                } else {
+                    sum += (c.a + c.b);
+                }
+            });
+            // Penalti Balak Kosong Nyangkut = -25 hanya jika semua kartu 0 lain sudah turun
+            const appliedZeroPenalty = hasZeroDouble && zeroIsDead;
+            if (appliedZeroPenalty) sum += 25;
+            return { totalMinus: sum, hasZeroDouble: appliedZeroPenalty, hasZeroSafe: hasZeroDouble && !zeroIsDead };
+        }
+
+        // --- Akhir Ronde & Perhitungan Skor / Hattrick ---
+        function endRound(winnerIdx, reason) {
+            isGameOver = true;
+            document.getElementById('btn-pass').classList.add('hidden');
+
+            // Cek apakah masih ada kartu angka 0 selain 0|0 di tangan pemain mana pun
+            const hasOtherZeroInHands = players.some(p =>
+                p.hand.some(c => (c.a === 0 || c.b === 0) && !(c.a === 0 && c.b === 0))
+            );
+            const zeroIsDead = !hasOtherZeroInHands;
+
+            // Jika buntu, cari yang total titik sisa kartunya paling kecil
+            if (reason === 'buntu') {
+                let minPenalty = Infinity;
+                players.forEach((p, idx) => {
+                    const res = calculateHandPenalty(p.hand, zeroIsDead);
+                    if (res.totalMinus < minPenalty) {
+                        minPenalty = res.totalMinus;
+                        winnerIdx = idx;
+                    }
+                });
+                showToast(`GAPLE / BUNTU! ${players[winnerIdx].name} menang (titik terkecil)`);
+            } else {
+                showToast(`${players[winnerIdx].name} MENANG (Kartu Habis)!`);
+            }
+
+            lastWinner = winnerIdx;
+            if (winnerIdx === 0) playSound('win'); else playSound('lose');
+
+            // Lacak siapa yang paling parah minusnya (untuk tugas ngocok & streak kalah)
+            let worstRoundPoints = Infinity;
+            let worstCardCount = -1;
+            let worstIdx = 0;
+
+            // 1. Hitung dulu poin dasar tiap pemain & cari siapa jurukunci ronde ini
+            // Tie-breaker: jika minus sama, yang jumlah sisa kartunya lebih banyak jadi jurukunci
+            const roundResults = players.map((p, idx) => {
+                const handInfo = calculateHandPenalty(p.hand, zeroIsDead);
+                const roundPoints = (idx === winnerIdx) ? 0 : -handInfo.totalMinus;
+                const cardCount = p.hand.length;
+                if (idx !== winnerIdx) {
+                    if (
+                        roundPoints < worstRoundPoints ||
+                        (roundPoints === worstRoundPoints && cardCount > worstCardCount)
+                    ) {
+                        worstRoundPoints = roundPoints;
+                        worstCardCount = cardCount;
+                        worstIdx = idx;
+                    }
+                }
+                return { handInfo, roundPoints };
+            });
+
+            const tbody = document.getElementById('round-score-body');
+            tbody.innerHTML = '';
+
+            // 2. Terapkan bonus/penalti hattrick berdasarkan pemenang & jurukunci (worstIdx)
+            players.forEach((p, idx) => {
+                let roundPoints = roundResults[idx].roundPoints;
+                const handInfo = roundResults[idx].handInfo;
+                let noteBadges = '';
+
+                if (idx === winnerIdx) {
+                    // Menang ronde
+                    p.winStreak++;
+                    p.loseStreak = 0;
+
+                    if (p.winStreak === 3) {
+                        roundPoints += 10; // Bonus Hattrick Menang +10
+                        noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-300 text-[10px] font-bold">🔥 Hattrick +10</span>`;
+                        p.winStreak = 0; // Reset setelah dapat bonus
+                    }
+                } else {
+                    p.winStreak = 0;
+                    if (handInfo.hasZeroDouble) {
+                        noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-300 text-[10px] font-bold">0|0 Mati (-25)</span>`;
+                    } else if (handInfo.hasZeroSafe) {
+                        noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 text-[10px] font-bold">0|0 Aman (0)</span>`;
+                    }
+
+                    // Hanya yang kalah paling parah (minus terbesar / kartu terbanyak saat seri) yang dihitung loseStreak
+                    if (idx === worstIdx) {
+                        p.loseStreak++;
+                        if (p.loseStreak === 3) {
+                            roundPoints -= 10; // Penalti Hattrick Jurukunci -10
+                            noteBadges += `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-600/40 text-rose-200 text-[10px] font-bold">💀 Hattrick -10</span>`;
+                            p.loseStreak = 0; // Reset setelah kena penalti
+                        }
+                    } else {
+                        // Kalah tapi bukan yang paling parah -> reset streak kalah
+                        p.loseStreak = 0;
+                    }
+                }
+
+                p.totalScore += roundPoints;
+
+                // Render baris tabel
+                const row = document.createElement('tr');
+                row.className = idx === winnerIdx ? 'bg-emerald-500/15' : '';
+                const ptsColor = roundPoints > 0 ? 'text-emerald-400' : (roundPoints < 0 ? 'text-rose-400' : 'text-amber-300');
+                const ptsText = roundPoints > 0 ? `+${roundPoints}` : `${roundPoints}`;
+
+                row.innerHTML = `
+                    <td class="py-2.5 px-3 font-bold ${idx === winnerIdx ? 'text-amber-300' : 'text-white'}">
+                        ${idx === winnerIdx ? '👑 ' : ''}${p.name}
+                    </td>
+                    <td class="py-2.5 px-2 text-center text-emerald-100/80 text-xs">
+                        ${p.hand.length === 0 ? 'Habis!' : `${p.hand.length} kartu`}
+                        <div class="mt-0.5">${noteBadges}</div>
+                    </td>
+                    <td class="py-2.5 px-2 text-center font-extrabold ${ptsColor}">${ptsText}</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold text-white">${p.totalScore}</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // Update teks modal
+            const modalTitle = document.getElementById('modal-title');
+            const modalSub = document.getElementById('modal-subtitle');
+            const nextBtn = document.getElementById('next-round-btn');
+            const modalBadge = document.getElementById('modal-badge');
+
+            if (currentRound >= totalRounds) {
+                isTournamentOver = true;
+                // Cari juara umum
+                const sorted = [...players].sort((a, b) => b.totalScore - a.totalScore);
+                modalBadge.textContent = 'TURNAMEN SELESAI';
+                modalTitle.textContent = `🏆 Juara: ${sorted[0].name}`;
+                modalSub.textContent = `Total Skor Akhir: ${sorted[0].totalScore} poin`;
+                nextBtn.textContent = 'MAIN TURNAMEN BARU';
+            } else {
+                lastLoser = worstIdx;
+                modalBadge.textContent = `GAME ${currentRound} / ${totalRounds} SELESAI`;
+                modalTitle.textContent = `${players[winnerIdx].name} Menang!`;
+                modalSub.textContent = `${players[worstIdx].name} kalah paling parah — giliran dia ngocok!`;
+                nextBtn.textContent = `LANJUT GAME ${currentRound + 1}`;
+            }
+
+            renderAll();
+            document.getElementById('round-modal').classList.remove('hidden');
+        }
+
+        // --- Render Komponen Domino (SVG-like CSS Grid Pips) ---
+        function createMiniPipEl(val) {
+            const box = document.createElement('div');
+            box.className = `domino-half val-${val}`;
+            box.style.width = '28px';
+            box.style.height = '28px';
+            box.style.background = 'linear-gradient(145deg, #fffdf9, #f3ede0)';
+            box.style.border = '1.5px solid #d6cbb8';
+            box.style.borderRadius = '6px';
+            box.style.padding = '3px';
+            const activePips = PIP_MAP[val] || [];
+            for (let i = 0; i < 9; i++) {
+                const pip = document.createElement('div');
+                pip.className = `pip ${activePips.includes(i) ? 'show' : ''}`;
+                box.appendChild(pip);
+            }
+            return box;
+        }
+
+        function createDominoEl(card, isHorizontal = false, size = 'normal') {
+            const el = document.createElement('div');
+            el.className = `domino-card ${isHorizontal ? 'horizontal' : ''}`;
+
+            // Ukuran responsif
+            if (size === 'board') {
+                el.style.width = isHorizontal ? '72px' : '40px';
+                el.style.height = isHorizontal ? '40px' : '72px';
+            } else {
+                el.style.width = '46px';
+                el.style.height = '80px';
+            }
+
+            const makeHalf = (val) => {
+                const half = document.createElement('div');
+                half.className = `domino-half val-${val}`;
+                const activePips = PIP_MAP[val] || [];
+                for (let i = 0; i < 9; i++) {
+                    const pip = document.createElement('div');
+                    pip.className = `pip ${activePips.includes(i) ? 'show' : ''}`;
+                    half.appendChild(pip);
+                }
+                return half;
+            };
+
+            const div = document.createElement('div');
+            div.className = 'domino-divider';
+
+            el.appendChild(makeHalf(card.a));
+            el.appendChild(div);
+            el.appendChild(makeHalf(card.b));
+            return el;
+        }
+
+        // --- Render Seluruh Tampilan ---
+        function renderAll() {
+            // Update skor & streak di meja
+            players.forEach((p, idx) => {
+                document.getElementById(`score-${idx}`).textContent = p.totalScore;
+                const streakEl = document.getElementById(`streak-${idx}`);
+                if (p.winStreak > 0) {
+                    streakEl.textContent = `🔥${p.winStreak}W`;
+                    streakEl.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/30 text-emerald-300';
+                    streakEl.classList.remove('hidden');
+                } else if (p.loseStreak > 0) {
+                    streakEl.textContent = `💀${p.loseStreak}L`;
+                    streakEl.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/30 text-rose-300';
+                    streakEl.classList.remove('hidden');
+                } else {
+                    streakEl.classList.add('hidden');
+                }
+            });
+
+            // Render kartu di meja (bagian angka yang sama langsung menumpuk)
+            const boardEl = document.getElementById('board-cards');
+            boardEl.innerHTML = '';
+            board.forEach((card, i) => {
+                const isDouble = (card.a === card.b);
+                // Kartu normal tidur (horizontal), balak berdiri (vertical)
+                const el = createDominoEl(card, !isDouble, 'board');
+                if (i > 0) {
+                    const prevCard = board[i - 1];
+                    const prevIsDouble = (prevCard.a === prevCard.b);
+                    // Jika kedua kartu normal (horizontal), tumpuk bagian angka yang sama (~32px)
+                    if (!isDouble && !prevIsDouble) {
+                        el.style.marginLeft = '-32px';
+                    } else {
+                        // Jika salah satu adalah balak (berdiri), cukup rapatkan sedikit
+                        el.style.marginLeft = '-2px';
+                    }
+                    el.style.zIndex = i;
+                }
+                boardEl.appendChild(el);
+            });
+
+            if (board.length > 0) {
+                document.getElementById('left-end-badge').classList.remove('hidden');
+                document.getElementById('right-end-badge').classList.remove('hidden');
+                const leftValEl = document.getElementById('left-end-val');
+                const rightValEl = document.getElementById('right-end-val');
+                leftValEl.innerHTML = '';
+                rightValEl.innerHTML = '';
+                leftValEl.appendChild(createMiniPipEl(leftEnd));
+                rightValEl.appendChild(createMiniPipEl(rightEnd));
+            }
+
+            // Render kartu Bot (tertutup)
+            for (let b = 1; b <= 3; b++) {
+                const handEl = document.getElementById(`hand-${b}`);
+                handEl.innerHTML = '';
+                players[b].hand.forEach(() => {
+                    const back = document.createElement('div');
+                    back.className = b === 2 ? 'domino-back w-5 h-8 sm:w-6 sm:h-9' : 'domino-back w-8 h-5 sm:w-9 sm:h-5';
+                    handEl.appendChild(back);
+                });
+            }
+
+            // Render kartu Pemain Asli (Kamu)
+            const myHandEl = document.getElementById('hand-0');
+            myHandEl.innerHTML = '';
+            players[0].hand.forEach((card, idx) => {
+                const cardEl = createDominoEl(card, false, 'normal');
+                const valid = canPlayCard(card);
+                const isMyTurn = (currentTurn === 0 && !isGameOver);
+                const isPlayable = isMyTurn && (valid.left || valid.right);
+
+                if (isPlayable) {
+                    cardEl.classList.add('playable');
+                    if (selectedCardIndex === idx) cardEl.classList.add('selected');
+
+                    cardEl.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (board.length === 0) {
+                            playCard(0, idx, 'right');
+                        } else if (valid.left && valid.right && leftEnd !== rightEnd) {
+                            // Munculkan pilihan kiri atau kanan lengkap dengan angkanya
+                            selectedCardIndex = idx;
+                            document.getElementById('pick-left').textContent = `⬅️ Kiri (${leftEnd})`;
+                            document.getElementById('pick-right').textContent = `Kanan (${rightEnd}) ➡️`;
+                            document.getElementById('side-picker').classList.remove('hidden');
+                            renderAll();
+                        } else if (valid.left) {
+                            playCard(0, idx, 'left');
+                        } else {
+                            playCard(0, idx, 'right');
+                        }
+                    });
+                } else {
+                    cardEl.style.opacity = isMyTurn ? '0.55' : '0.9';
+                    cardEl.style.cursor = 'not-allowed';
+                    // Beri info jika user mengklik kartu yang belum giliran / tidak cocok
+                    cardEl.addEventListener('click', () => {
+                        if (!isMyTurn) {
+                            showToast('Tunggu giliran kamu dulu ya!');
+                        } else {
+                            showToast(`Kartu ${card.a}|${card.b} tidak cocok dengan ujung ${leftEnd} atau ${rightEnd}`);
+                        }
+                    });
+                }
+
+                myHandEl.appendChild(cardEl);
+            });
+        }
+
+        function updateTurnIndicators() {
+            for (let i = 0; i < 4; i++) {
+                const dot = document.getElementById(`dot-${i}`);
+                const box = document.getElementById(`player-${i}-box`);
+                if (i === currentTurn && !isGameOver) {
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping';
+                    box.classList.add('ring-2', 'ring-amber-400');
+                } else {
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-gray-400';
+                    box.classList.remove('ring-2', 'ring-amber-400');
+                }
+            }
+        }
+
+        // --- Notifikasi Toast Melayang ---
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast-msg');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('opacity-0');
+            el.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.remove('opacity-100');
+                el.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        // --- Chat Cepat & Ganggu Pemain Lain ---
+        const chatTimers = {};
+        let selectedChatTarget = 1;
+        let customPlayerComment = '';
+        const DEFAULT_QUICK_CHATS = [
+            'Lewat!',
+            'Cepat woy!',
+            'Bantu dong',
+            'Mantap!',
+            'Awas 0|0!',
+            'Jahat bener',
+            'Thx u!'
+        ];
+
+        function showChatBubble(playerIdx, text) {
+            const el = document.getElementById(`chat-${playerIdx}`);
+            if (!el) return;
+            el.textContent = text;
+            el.classList.remove('hidden');
+            clearTimeout(chatTimers[playerIdx]);
+            chatTimers[playerIdx] = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 2200);
+        }
+
+        function triggerBotReply(targetIdx, userMsg) {
+            const replies = {
+                'Lewat!': ['Sip, lanjut!', 'Wah nyangkut ya?', 'Enak nih!'],
+                'Cepat woy!': ['Sabar bos!', 'Lagi mikir nih!', 'Gas terus!'],
+                'Bantu dong': ['Gak pegang angkanya!', 'Coba tutup kanan!', 'Aman!'],
+                'Mantap!': ['GG!', 'Kelas!', 'Hati-hati balak!'],
+                'Awas 0|0!': ['Wah bahaya!', 'Udah turun kok!', 'Siap jaga!'],
+                'Jahat bener': ['Haha strategi!', 'Ampun bos!', 'Namanya juga gaple!'],
+                'Thx u!': ['Sama-sama bos!', 'Santai aja!', 'Gas terus!']
+            };
+            const pool = replies[userMsg] || ['Hehe siap!', 'Gas!', 'Waduh!'];
+            const reply = pool[Math.floor(Math.random() * pool.length)];
+            setTimeout(() => showChatBubble(targetIdx, reply), 650);
+        }
+
+        function sendQuickChat(msg) {
+            showChatBubble(0, msg);
+            if (selectedChatTarget === 'all') {
+                [1, 2, 3].forEach((botIdx, i) => {
+                    showChatBubble(botIdx, `👀 ${msg}`);
+                    setTimeout(() => triggerBotReply(botIdx, msg), i * 180);
+                });
+            } else {
+                showChatBubble(selectedChatTarget, `👀 ${msg}`);
+                triggerBotReply(selectedChatTarget, msg);
+            }
+            document.getElementById('quick-chat-popover').classList.add('hidden');
+        }
+
+        function renderQuickChatButtons() {
+            const container = document.getElementById('quick-chat-buttons');
+            if (!container) return;
+            container.innerHTML = '';
+            const items = customPlayerComment
+                ? [customPlayerComment, ...DEFAULT_QUICK_CHATS]
+                : [...DEFAULT_QUICK_CHATS];
+
+            items.forEach((msg, idx) => {
+                const btn = document.createElement('button');
+                const isCustom = Boolean(customPlayerComment && idx === 0);
+                btn.className = isCustom
+                    ? 'qc-btn px-2.5 py-1 rounded-full bg-amber-500 text-emerald-950 hover:bg-amber-400 text-xs font-extrabold transition'
+                    : 'qc-btn px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-amber-500 hover:text-emerald-950 text-xs font-bold transition';
+                btn.textContent = msg;
+                btn.addEventListener('click', () => sendQuickChat(msg));
+                container.appendChild(btn);
+            });
+        }
+
+        function initLobbyControls() {
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.mode-btn').forEach(b => {
+                        b.className = 'mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
+                    });
+                    btn.className = 'mode-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow';
+                    selectedMode = btn.dataset.mode || '1v3';
+                    const descMap = {
+                        '1v3': '1 Orang + 3 Bot AI (Asep, Budi, Cici)',
+                        '2v2': '2 Orang (kursi teman simulasi) + 2 Bot AI',
+                        '3v1': '3 Orang (kursi teman simulasi) + 1 Bot AI',
+                        '4v0': '4 Orang penuh (tanpa Bot AI)'
+                    };
+                    const subtitleMap = {
+                        '1v3': 'Mode Turnamen • 1 Pemain vs 3 Bot AI',
+                        '2v2': 'Mode Turnamen • 2 Pemain vs 2 Bot AI',
+                        '3v1': 'Mode Turnamen • 3 Pemain vs 1 Bot AI',
+                        '4v0': 'Mode Turnamen • 4 Pemain (Tanpa Bot)'
+                    };
+                    const descEl = document.getElementById('mode-desc');
+                    const subtitleEl = document.getElementById('lobby-subtitle');
+                    if (descEl) descEl.textContent = descMap[selectedMode] || '';
+                    if (subtitleEl) subtitleEl.textContent = subtitleMap[selectedMode] || 'Mode Turnamen';
+                    const rawName = (document.getElementById('player-name-input')?.value || '').trim();
+                    applySeatMode(rawName.slice(0, 6) || 'Kamu');
+                    renderGuestSlots();
+                });
+            });
+
+            document.querySelectorAll('.round-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.round-btn').forEach(b => {
+                        b.className = 'round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
+                    });
+                    btn.className = 'round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg';
+                    totalRounds = Number(btn.dataset.rounds) || 5;
+                });
+            });
+
+            document.getElementById('btn-chat')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                renderQuickChatButtons();
+                document.getElementById('quick-chat-popover')?.classList.toggle('hidden');
+            });
+
+            document.querySelectorAll('.ct-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedChatTarget = btn.dataset.target === 'all' ? 'all' : Number(btn.dataset.target);
+                    document.querySelectorAll('.ct-btn').forEach(b => {
+                        b.className = 'ct-btn px-2 py-0.5 rounded-full bg-emerald-800 text-emerald-100';
+                    });
+                    btn.className = 'ct-btn px-2 py-0.5 rounded-full bg-amber-500 text-emerald-950';
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                const popover = document.getElementById('quick-chat-popover');
+                const chatBtn = document.getElementById('btn-chat');
+                if (popover && !popover.contains(e.target) && e.target !== chatBtn) {
+                    popover.classList.add('hidden');
+                }
+            });
+        }
+
+        initLobbyControls();
+        renderQuickChatButtons();
+
+        const roomBadgeEl = document.getElementById('room-code-badge');
+        if (roomBadgeEl) roomBadgeEl.textContent = activeRoomCode;
+
+        function updateRoleBadges() {
+            const text = isRoomHost ? 'BANDAR' : 'TAMU';
+            const lobbyEl = document.getElementById('role-badge-lobby');
+            const headerEl = document.getElementById('role-badge-header');
+            if (lobbyEl) lobbyEl.textContent = text;
+            if (headerEl) headerEl.textContent = text;
+
+            // Update tombol pilihan peran Bandar / Tamu
+            document.querySelectorAll('.role-btn').forEach(btn => {
+                const isActive = (btn.dataset.role === 'host') === isRoomHost;
+                btn.className = isActive
+                    ? 'role-btn py-1.5 rounded-xl font-extrabold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition'
+                    : 'role-btn py-1.5 rounded-xl font-extrabold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 text-emerald-100 transition';
+            });
+
+            // Kunci mode pemain & jumlah game jika memilih Tamu
+            const modeBtns = document.querySelectorAll('.mode-btn');
+            const roundBtns = document.querySelectorAll('.round-btn');
+            const lockControls = !isRoomHost;
+            modeBtns.forEach(btn => {
+                btn.disabled = lockControls;
+                btn.classList.toggle('opacity-45', lockControls);
+                btn.classList.toggle('cursor-not-allowed', lockControls);
+            });
+            roundBtns.forEach(btn => {
+                btn.disabled = lockControls;
+                btn.classList.toggle('opacity-45', lockControls);
+                btn.classList.toggle('cursor-not-allowed', lockControls);
+            });
+
+            // Kunci kode room, tombol Salin, dan tombol Mulai Turnamen untuk Tamu
+            const copyBtn = document.getElementById('btn-copy-room');
+            const codeBadge = document.getElementById('room-code-badge');
+            const startBtn = document.getElementById('start-game-btn');
+            if (copyBtn) {
+                copyBtn.disabled = lockControls;
+                copyBtn.classList.toggle('opacity-45', lockControls);
+                copyBtn.classList.toggle('cursor-not-allowed', lockControls);
+            }
+            if (codeBadge) {
+                codeBadge.classList.toggle('opacity-45', lockControls);
+            }
+            if (startBtn) {
+                startBtn.disabled = lockControls;
+                startBtn.textContent = isRoomHost ? 'MULAI TURNAMEN' : 'MENUNGGU DIMULAI';
+                startBtn.classList.toggle('opacity-50', lockControls);
+                startBtn.classList.toggle('cursor-not-allowed', lockControls);
+                startBtn.classList.toggle('btn-glow', isRoomHost);
+            }
+
+            renderGuestSlots();
+        }
+
+        function getMaxGuestSlots() {
+            const map = { '1v3': 0, '2v2': 1, '3v1': 2, '4v0': 3 };
+            return map[selectedMode] ?? 0;
+        }
+
+        function getHostDisplayName() {
+            const rawName = (document.getElementById('player-name-input')?.value || '').trim();
+            return rawName.slice(0, 6) || 'Kamu';
+        }
+
+        let lastJoinedGuestNames = [];
+        let hasGuestJoinedRoom = false;
+
+        function renderGuestSlots(joinedNames = lastJoinedGuestNames) {
+            if (Array.isArray(joinedNames)) {
+                lastJoinedGuestNames = joinedNames;
+            }
+            const panel = document.getElementById('host-guests-panel');
+            const counter = document.getElementById('guest-slot-counter');
+            const narrative = document.getElementById('guest-slot-narrative');
+            const tbody = document.getElementById('guest-slots-tbody');
+            if (!panel || !counter || !narrative || !tbody) return;
+
+            const maxGuests = getMaxGuestSlots();
+            if (maxGuests === 0 || (!isRoomHost && !hasGuestJoinedRoom)) {
+                panel.style.display = 'none';
+                tbody.innerHTML = '';
+                return;
+            }
+            panel.classList.remove('hidden');
+            panel.style.display = 'block';
+
+            const hostName = getHostDisplayName();
+            const activeGuests = (lastJoinedGuestNames || []).slice(0, maxGuests);
+            const remaining = Math.max(0, maxGuests - activeGuests.length);
+
+            counter.textContent = `${activeGuests.length} / ${maxGuests} tamu`;
+            narrative.textContent = remaining > 0
+                ? `Mode ${selectedMode}: ada ${remaining} slot tamu menunggu`
+                : `Mode ${selectedMode}: semua ${maxGuests} slot tamu sudah penuh`;
+
+            tbody.innerHTML = '';
+
+            // Baris 1: Nama Bandar
+            const hostRow = document.createElement('tr');
+            hostRow.className = 'bg-amber-500/10';
+            hostRow.innerHTML = `
+                <td class="py-1.5 px-2 font-bold text-amber-300">Kursi 1</td>
+                <td class="py-1.5 px-2 font-extrabold text-white">${isRoomHost ? hostName : 'Bandar Room'}</td>
+                <td class="py-1.5 px-2 text-right text-amber-300 font-bold">👑 Bandar</td>
+            `;
+            tbody.appendChild(hostRow);
+
+            // Baris berikutnya: Tamu 1..N
+            for (let i = 0; i < maxGuests; i++) {
+                const tr = document.createElement('tr');
+                const guestName = (!isRoomHost && i === 0) ? hostName : activeGuests[i];
+                if (guestName) {
+                    tr.innerHTML = `
+                        <td class="py-1.5 px-2 font-bold text-emerald-200">Tamu ${i + 1}</td>
+                        <td class="py-1.5 px-2 font-bold text-white">${guestName}</td>
+                        <td class="py-1.5 px-2 text-right text-emerald-300 font-semibold">✓ Join</td>
+                    `;
+                } else {
+                    tr.innerHTML = `
+                        <td class="py-1.5 px-2 font-bold text-emerald-200/70">Tamu ${i + 1}</td>
+                        <td class="py-1.5 px-2 text-emerald-200/45 italic">Menunggu...</td>
+                        <td class="py-1.5 px-2 text-right text-amber-300/80 font-semibold">Kosong</td>
+                    `;
+                }
+                tbody.appendChild(tr);
+            }
+        }
+
+        document.getElementById('player-name-input')?.addEventListener('input', () => {
+            renderGuestSlots();
+        });
+
+        document.querySelectorAll('.role-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                isRoomHost = btn.dataset.role === 'host';
+                if (isRoomHost) {
+                    hasGuestJoinedRoom = false;
+                    if (!activeRoomCode) {
+                        activeRoomCode = generateRoomCode();
+                        if (roomBadgeEl) roomBadgeEl.textContent = activeRoomCode;
+                    }
+                } else {
+                    hasGuestJoinedRoom = false;
+                }
+                updateRoleBadges();
+                const msgEl = document.getElementById('room-status-msg');
+                if (msgEl) {
+                    msgEl.textContent = isRoomHost
+                        ? 'Mode BANDAR aktif: kamu bebas mengatur mode pemain & jumlah game.'
+                        : 'Mode TAMU aktif: masukkan kode room lalu tekan Gabung untuk melihat daftar pemain.';
+                }
+            });
+        });
+
+        updateRoleBadges();
+
+        document.getElementById('btn-copy-room')?.addEventListener('click', () => {
+            if (!isRoomHost) return;
+            const tempInput = document.getElementById('room-code-badge') ? document.createElement('input') : null;
+            if (!tempInput) return;
+            tempInput.value = activeRoomCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(tempInput);
+            const msgEl = document.getElementById('room-status-msg');
+            if (msgEl) msgEl.textContent = `Kode room ${activeRoomCode} disalin! Bagikan ke teman.`;
+        });
+
+        document.getElementById('btn-join-room')?.addEventListener('click', () => {
+            const input = document.getElementById('join-room-input');
+            const code = (input?.value || '').trim().toUpperCase();
+            const msgEl = document.getElementById('room-status-msg');
+            if (!code) {
+                if (msgEl) msgEl.textContent = 'Masukkan kode room teman dulu ya.';
+                return;
+            }
+            activeRoomCode = code;
+            isRoomHost = false;
+            hasGuestJoinedRoom = true;
+            if (roomBadgeEl) roomBadgeEl.textContent = activeRoomCode;
+            updateRoleBadges();
+            if (msgEl) {
+                msgEl.textContent = `Bergabung ke room ${code} sebagai TAMU.`;
+            }
+        });
+
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+            if (!isRoomHost) return;
+            startTournament();
+        });
+        document.getElementById('btn-pass').addEventListener('click', () => {
+            if (currentTurn === 0 && !isGameOver) passTurn(0);
+        });
+
+        document.getElementById('pick-left').addEventListener('click', () => {
+            if (selectedCardIndex !== null) playCard(0, selectedCardIndex, 'left');
+        });
+        document.getElementById('pick-right').addEventListener('click', () => {
+            if (selectedCardIndex !== null) playCard(0, selectedCardIndex, 'right');
+        });
+        document.getElementById('pick-cancel').addEventListener('click', () => {
+            selectedCardIndex = null;
+            document.getElementById('side-picker').classList.add('hidden');
+            renderAll();
+        });
+
+        document.getElementById('next-round-btn').addEventListener('click', () => {
+            if (isTournamentOver) {
+                document.getElementById('round-modal').classList.add('hidden');
+                document.getElementById('lobby-screen').classList.remove('hidden');
+            } else {
+                document.getElementById('round-modal').classList.add('hidden');
+                openShuffleModal(lastLoser);
+            }
+        });
+
+        // --- Fungsi Mini-Game Kocok Kartu ---
+        function openShuffleModal(shufflerIdx) {
+            const modal = document.getElementById('shuffle-modal');
+            const title = document.getElementById('shuffle-title');
+            const desc = document.getElementById('shuffle-desc');
+            const badge = document.getElementById('shuffle-badge');
+            const deckEl = document.getElementById('shuffle-deck');
+            const btnTap = document.getElementById('btn-tap-shuffle');
+            const countEl = document.getElementById('shuffle-count');
+            const progressEl = document.getElementById('shuffle-progress');
+
+            shuffleCount = 0;
+            shuffleLastDir = null;
+            countEl.textContent = '0';
+            progressEl.style.width = '0%';
+            deckEl.style.transform = 'translateX(0px)';
+            modal.classList.remove('hidden');
+
+            if (shufflerIdx === 0) {
+                // Giliran Kamu Ngocok (wajib usaha!)
+                badge.textContent = 'HUKUMAN KALAH';
+                title.textContent = 'Giliran Kamu Ngocok!';
+                desc.innerHTML = 'Geser kartu ke <b>kiri & kanan</b> 3 kali untuk mengocok!';
+                btnTap.classList.remove('hidden');
+                deckEl.classList.remove('shuffling');
+            } else {
+                // Giliran Bot Ngocok (otomatis animasi)
+                badge.textContent = 'MENGOCOK KARTU';
+                title.textContent = `${players[shufflerIdx].name} sedang ngocok...`;
+                desc.textContent = 'Tunggu sebentar ya, kartu lagi diacak.';
+                btnTap.classList.add('hidden');
+                deckEl.classList.add('shuffling');
+
+                let botSteps = 0;
+                const interval = setInterval(() => {
+                    botSteps++;
+                    countEl.textContent = botSteps;
+                    progressEl.style.width = `${(botSteps / 3) * 100}%`;
+                    playSound('pass');
+                    if (botSteps >= 3) {
+                        clearInterval(interval);
+                        setTimeout(() => {
+                            deckEl.classList.remove('shuffling');
+                            modal.classList.add('hidden');
+                            currentRound++;
+                            startRound();
+                        }, 450);
+                    }
+                }, 480);
+            }
+        }
+
+        function registerShuffleStep() {
+            if (shuffleCount >= 3) return;
+            shuffleCount++;
+            document.getElementById('shuffle-count').textContent = shuffleCount;
+            document.getElementById('shuffle-progress').style.width = `${(shuffleCount / 3) * 100}%`;
+            playSound('pass');
+
+            if (shuffleCount >= 3) {
+                const deckEl = document.getElementById('shuffle-deck');
+                deckEl.style.transform = 'translateX(0px)';
+                showToast('Mantap! Kartu selesai dikocok!');
+                setTimeout(() => {
+                    document.getElementById('shuffle-modal').classList.add('hidden');
+                    currentRound++;
+                    startRound();
+                }, 400);
+            }
+        }
+
+        // Event Drag/Swipe untuk Area Kocok Kartu
+        const shuffleArea = document.getElementById('shuffle-area');
+        const shuffleDeck = document.getElementById('shuffle-deck');
+
+        function handleShuffleStart(clientX) {
+            if (lastLoser !== 0) return;
+            isShufflingDrag = true;
+            shuffleStartX = clientX;
+        }
+        function handleShuffleMove(clientX) {
+            if (!isShufflingDrag || lastLoser !== 0) return;
+            const dx = clientX - shuffleStartX;
+            const clamped = Math.max(-55, Math.min(55, dx));
+            shuffleDeck.style.transform = `translateX(${clamped}px) rotate(${clamped * 0.25}deg)`;
+
+            if (dx > 35 && shuffleLastDir !== 'right') {
+                shuffleLastDir = 'right';
+                registerShuffleStep();
+            } else if (dx < -35 && shuffleLastDir !== 'left') {
+                shuffleLastDir = 'left';
+                registerShuffleStep();
+            }
+        }
+        function handleShuffleEnd() {
+            isShufflingDrag = false;
+            shuffleDeck.style.transform = 'translateX(0px) rotate(0deg)';
+        }
+
+        shuffleArea.addEventListener('mousedown', (e) => handleShuffleStart(e.clientX));
+        window.addEventListener('mousemove', (e) => handleShuffleMove(e.clientX));
+        window.addEventListener('mouseup', handleShuffleEnd);
+
+        shuffleArea.addEventListener('touchstart', (e) => handleShuffleStart(e.touches[0].clientX), { passive: true });
+        shuffleArea.addEventListener('touchmove', (e) => handleShuffleMove(e.touches[0].clientX), { passive: true });
+        shuffleArea.addEventListener('touchend', handleShuffleEnd);
+
+        document.getElementById('btn-tap-shuffle').addEventListener('click', () => {
+            if (lastLoser !== 0) return;
+            shuffleLastDir = (shuffleLastDir === 'left') ? 'right' : 'left';
+            const offset = shuffleLastDir === 'right' ? 35 : -35;
+            shuffleDeck.style.transform = `translateX(${offset}px) rotate(${offset * 0.2}deg)`;
+            setTimeout(() => { shuffleDeck.style.transform = 'translateX(0px)'; }, 180);
+            registerShuffleStep();
+        });
+
+        document.getElementById('btn-leaderboard').addEventListener('click', () => {
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '';
+            const sorted = [...players].sort((a, b) => b.totalScore - a.totalScore);
+            sorted.forEach((p, i) => {
+                const tr = document.createElement('tr');
+                const streakTxt = p.winStreak > 0 ? `🔥 ${p.winStreak}W` : (p.loseStreak > 0 ? `💀 ${p.loseStreak}L` : '-');
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 font-extrabold text-amber-300">${i + 1}</td>
+                    <td class="py-2.5 px-2 font-bold">${p.name}</td>
+                    <td class="py-2.5 px-2 text-center text-xs">${streakTxt}</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold ${p.totalScore < 0 ? 'text-rose-400' : 'text-emerald-400'}">${p.totalScore}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            document.getElementById('leaderboard-modal').classList.remove('hidden');
+        });
+
+        document.getElementById('close-leaderboard').addEventListener('click', () => {
+            document.getElementById('leaderboard-modal').classList.add('hidden');
+        });
+
+        // --- Tombol & Render Modal Catatan Meja ---
+        document.getElementById('btn-notes').addEventListener('click', () => {
+            // 1. Hitung jumlah kemunculan setiap angka (0-6) dari kartu di meja
+            const counts = [0, 0, 0, 0, 0, 0, 0];
+            board.forEach(c => {
+                counts[c.a]++;
+                if (c.b !== c.a) counts[c.b]++; // Kartu balak (misal 6|6) hanya dihitung 1 kartu berangka 6
+            });
+
+            const countsEl = document.getElementById('notes-counts');
+            countsEl.innerHTML = '';
+            for (let num = 0; num <= 6; num++) {
+                const isDone = counts[num] >= 7;
+                const col = document.createElement('div');
+                col.className = `flex flex-col items-center p-1.5 rounded-xl border ${
+                    isDone ? 'bg-rose-950/60 border-rose-500/50 opacity-75' : 'bg-black/30 border-white/10'
+                }`;
+                col.appendChild(createMiniPipEl(num));
+                const txt = document.createElement('span');
+                txt.className = `text-[11px] font-extrabold mt-1 ${isDone ? 'text-rose-400 line-through' : 'text-amber-300'}`;
+                txt.textContent = `${counts[num]}/7`;
+                col.appendChild(txt);
+                countsEl.appendChild(col);
+            }
+
+            // 2. Render riwayat lewat tiap pemain
+            const passesEl = document.getElementById('notes-passes');
+            passesEl.innerHTML = '';
+            players.forEach((p, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-black/30 px-3 py-2 rounded-xl border border-white/10';
+                const nums = passHistory[idx].sort((a, b) => a - b);
+                row.innerHTML = `
+                    <span class="font-bold text-white">${p.name}</span>
+                    <span class="${nums.length > 0 ? 'text-rose-300 font-bold' : 'text-emerald-200/60'}">
+                        ${nums.length > 0 ? 'Lewat di: ' + nums.join(', ') : 'Belum lewat'}
+                    </span>
+                `;
+                passesEl.appendChild(row);
+            });
+
+            document.getElementById('notes-modal').classList.remove('hidden');
+        });
+
+        document.getElementById('close-notes').addEventListener('click', () => {
+            document.getElementById('notes-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        document.getElementById('btn-theme').addEventListener('click', (e) => {
+            const isLight = document.body.classList.toggle('theme-light');
+            e.target.textContent = isLight ? '🌙' : '☀️';
+        });
+    </script>
+
+    <!-- ======================== SINKRONISASI REAL-TIME (FIRESTORE) ======================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'gaple-tongkrongan';
+        const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : '';
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '';
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeRoom = null;
+        let isApplyingRemote = false;
+
+        function setRoomStatus(text) {
+            const msgEl = document.getElementById('room-status-msg');
+            if (msgEl) msgEl.textContent = text;
+        }
+
+        function getRoomDocRef(roomCode) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'gaple_rooms', roomCode);
+        }
+
+        async function initRealtimeAuth() {
+            if (!rawConfig) {
+                setRoomStatus('Mode lokal aktif (konfigurasi cloud belum tersedia di preview).');
+                return;
+            }
+            try {
+                const firebaseConfig = JSON.parse(rawConfig);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                if (currentUser) {
+                    subscribeToRoom(activeRoomCode);
+                }
+            } catch (err) {
+                console.error('Gagal init sinkronisasi:', err);
+                setRoomStatus('Sinkronisasi real-time gagal dimuat, tetap bisa main lokal.');
+            }
+        }
+
+        async function pushRoomSnapshot(extraChat = null) {
+            if (!db || !currentUser || isApplyingRemote) return;
+            try {
+                const roomRef = getRoomDocRef(activeRoomCode);
+                const playerName = (document.getElementById('player-name-input')?.value || 'Kamu').trim().slice(0, 6) || 'Kamu';
+                const payload = {
+                    roomCode: activeRoomCode,
+                    hostUid: currentUser.uid,
+                    mode: selectedMode,
+                    totalRounds,
+                    currentRound,
+                    currentTurn,
+                    leftEnd,
+                    rightEnd,
+                    boardJson: JSON.stringify(board || []),
+                    playersSummary: (players || []).map(p => ({
+                        id: p.id,
+                        name: p.name,
+                        isBot: p.isBot,
+                        totalScore: p.totalScore,
+                        winStreak: p.winStreak,
+                        loseStreak: p.loseStreak,
+                        handCount: (p.hand || []).length
+                    })),
+                    lastChat: extraChat ? {
+                        senderUid: currentUser.uid,
+                        senderName: playerName,
+                        target: extraChat.target,
+                        message: extraChat.message,
+                        at: Date.now()
+                    } : null,
+                    updatedAt: Date.now()
+                };
+                await setDoc(roomRef, payload, { merge: true });
+            } catch (err) {
+                console.error('Gagal kirim state room:', err);
+            }
+        }
+
+        function subscribeToRoom(roomCode) {
+            if (!db || !currentUser) return;
+            if (typeof unsubscribeRoom === 'function') {
+                unsubscribeRoom();
+                unsubscribeRoom = null;
+            }
+            const roomRef = getRoomDocRef(roomCode);
+            setRoomStatus(`Terhubung real-time ke room ${roomCode} (${isRoomHost ? 'BANDAR' : 'TAMU'}) • ${currentUser.uid}`);
+
+            unsubscribeRoom = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+
+                // Sinkronisasi chat cepat & gangguan antar perangkat
+                if (data.lastChat && data.lastChat.senderUid !== currentUser.uid) {
+                    const { message, target } = data.lastChat;
+                    if (target === 'all') {
+                        [1, 2, 3].forEach(idx => showChatBubble(idx, `👀 ${message}`));
+                    } else if (typeof showChatBubble === 'function') {
+                        showChatBubble(Number(target) || 1, `👀 ${message}`);
+                    }
+                    if (typeof showToast === 'function') {
+                        showToast(`${data.lastChat.senderName}: ${message}`);
+                    }
+                }
+
+                // Sinkronisasi papan & skor jika pemain lain memperbarui room
+                if (data.hostUid && data.hostUid !== currentUser.uid && Array.isArray(data.playersSummary)) {
+                    isRoomHost = false;
+                    updateRoleBadges();
+                    isApplyingRemote = true;
+                    try {
+                        if (data.mode && ['1v3', '2v2', '3v1', '4v0'].includes(data.mode)) {
+                            selectedMode = data.mode;
+                            document.querySelectorAll('.mode-btn').forEach(b => {
+                                const active = b.dataset.mode === selectedMode;
+                                b.className = active
+                                    ? 'mode-btn active py-2 rounded-xl font-bold text-xs bg-amber-500 text-emerald-950 border border-amber-300 transition shadow'
+                                    : 'mode-btn py-2 rounded-xl font-bold text-xs bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
+                            });
+                            updateRoleBadges();
+                        }
+                        if (typeof data.totalRounds === 'number') {
+                            totalRounds = data.totalRounds;
+                            document.querySelectorAll('.round-btn').forEach(b => {
+                                const active = Number(b.dataset.rounds) === totalRounds;
+                                b.className = active
+                                    ? 'round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg'
+                                    : 'round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition';
+                            });
+                        }
+                        if (typeof data.currentRound === 'number') currentRound = data.currentRound;
+                        if (typeof data.currentTurn === 'number') currentTurn = data.currentTurn;
+                        leftEnd = data.leftEnd ?? null;
+                        rightEnd = data.rightEnd ?? null;
+                        if (data.boardJson) {
+                            board = JSON.parse(data.boardJson);
+                        }
+                        data.playersSummary.forEach((ps, idx) => {
+                            if (players[idx]) {
+                                players[idx].name = ps.name || players[idx].name;
+                                players[idx].totalScore = ps.totalScore ?? 0;
+                                players[idx].winStreak = ps.winStreak ?? 0;
+                                players[idx].loseStreak = ps.loseStreak ?? 0;
+                            }
+                            const nameEl = document.getElementById(`name-${idx}`);
+                            if (nameEl && ps.name) nameEl.textContent = ps.name.replace(' (Bot)', '').replace(' (Org)', '');
+                        });
+                        if (typeof renderAll === 'function') renderAll();
+                        if (typeof updateTurnIndicators === 'function') updateTurnIndicators();
+                    } finally {
+                        isApplyingRemote = false;
+                    }
+                } else if (isRoomHost && Array.isArray(data.playersSummary)) {
+                    const guestNames = data.playersSummary
+                        .filter(ps => ps && !ps.isBot && ps.name && ps.name !== 'Kamu')
+                        .map(ps => ps.name.replace(' (Org)', ''));
+                    renderGuestSlots(guestNames);
+                }
+            }, (err) => {
+                console.error('Error listener room:', err);
+                setRoomStatus('Koneksi real-time terputus sementara.');
+            });
+        }
+
+        // Hubungkan tombol Gabung Room agar langsung berpindah listener real-time
+        document.getElementById('btn-join-room')?.addEventListener('click', () => {
+            const code = (document.getElementById('join-room-input')?.value || '').trim().toUpperCase();
+            if (code && db && currentUser) {
+                subscribeToRoom(code);
+                pushRoomSnapshot();
+            }
+        });
+
+        // Kaitkan kirim state saat mulai turnamen & saat mengirim chat cepat
+        const origStartTournament = window.startTournament;
+        if (typeof origStartTournament === 'function') {
+            window.startTournament = function (...args) {
+                const res = origStartTournament.apply(this, args);
+                pushRoomSnapshot();
+                return res;
+            };
+        }
+
+        const origSendQuickChat = window.sendQuickChat;
+        if (typeof origSendQuickChat === 'function') {
+            window.sendQuickChat = function (msg) {
+                const res = origSendQuickChat.call(this, msg);
+                pushRoomSnapshot({ target: selectedChatTarget, message: msg });
+                return res;
+            };
+        }
+
+        initRealtimeAuth();
+    </script>
+</body>
+</html>
+
+```
