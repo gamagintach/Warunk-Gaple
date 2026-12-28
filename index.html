@@ -340,12 +340,15 @@
                 BANDAR
             </span>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="relative flex items-center gap-2 shrink-0">
             <button id="btn-theme" class="p-1.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-xs transition" title="Ganti Nuansa Meja">☀️</button>
             <button id="btn-leaderboard" class="px-3 py-1.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-xs font-bold flex items-center gap-1 transition">
                 <span>🏆</span> <span class="hidden sm:inline">Klasemen</span>
             </button>
             <button id="btn-sound" class="p-1.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-xs transition" title="Suara">🔊</button>
+            <button id="btn-host-continue" class="hidden absolute top-11 right-0 z-40 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-emerald-950 font-extrabold text-xs shadow-xl border border-amber-200 transition transform active:scale-95 whitespace-nowrap">
+                Lanjut ▶
+            </button>
         </div>
     </header>
 
@@ -390,6 +393,19 @@
                 </div>
 
                 <div id="toast-msg" class="absolute top-12 z-30 bg-black/80 text-amber-300 font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full border border-amber-400/50 shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none"></div>
+
+                <!-- Cloud / Box Notifikasi Akhir Game di Tengah Meja -->
+                <div id="round-end-cloud" class="hidden z-30 flex flex-col items-center gap-1.5 bg-emerald-950/95 border-2 border-amber-400 px-5 py-3.5 rounded-3xl shadow-2xl text-center max-w-[85%]">
+                    <div id="round-end-gaple-tag" class="hidden px-2.5 py-0.5 rounded-full bg-amber-500 text-emerald-950 font-extrabold text-[11px] uppercase tracking-wider">
+                        Gaple nih
+                    </div>
+                    <div id="round-end-personal" class="text-base sm:text-lg font-extrabold text-amber-300">
+                        Kamu menang
+                    </div>
+                    <div id="round-end-sub" class="text-[11px] text-emerald-200/85">
+                        Menunggu Bandar menekan Lanjut...
+                    </div>
+                </div>
 
                 <div id="board-container" class="w-full h-full flex flex-col items-center overflow-y-auto overflow-x-hidden px-4 py-10">
                     <div id="board-cards" class="flex flex-col items-center justify-start mx-auto my-auto min-h-max"></div>
@@ -572,6 +588,8 @@
         let consecutivePasses = 0;
         let isGameOver = false;
         let isTournamentOver = false;
+        let showLeaderboardSync = false;
+        let lastRoundSummary = null;
         let lastWinner = null;
         let lastLoser = 0;
         let selectedCardIndex = null;
@@ -704,6 +722,8 @@
             gameStarted = true;
             mySeatIndex = 0;
             isTournamentOver = false;
+            showLeaderboardSync = false;
+            lastRoundSummary = null;
             lastWinner = null;
             players = seats.map((seat, idx) => ({
                 id: idx,
@@ -728,12 +748,17 @@
             rightEnd = null;
             consecutivePasses = 0;
             isGameOver = false;
+            showLeaderboardSync = false;
+            lastRoundSummary = null;
             selectedCardIndex = null;
             pendingActionSentAt = 0;
             passHistory = { 0: [], 1: [], 2: [], 3: [] };
 
             document.getElementById('current-round-ui').textContent = currentRound;
             document.getElementById('round-modal').classList.add('hidden');
+            document.getElementById('leaderboard-modal').classList.add('hidden');
+            document.getElementById('round-end-cloud')?.classList.add('hidden');
+            document.getElementById('btn-host-continue')?.classList.add('hidden');
             document.getElementById('side-picker').classList.add('hidden');
             document.getElementById('left-end-badge').classList.add('hidden');
             document.getElementById('right-end-badge').classList.add('hidden');
@@ -953,8 +978,63 @@
             return { totalMinus: sum, hasZeroDouble: appliedZeroPenalty, hasZeroSafe: hasZeroDouble && !zeroIsDead };
         }
 
+        function renderRoundEndCloud() {
+            const cloud = document.getElementById('round-end-cloud');
+            const gapleTag = document.getElementById('round-end-gaple-tag');
+            const personalEl = document.getElementById('round-end-personal');
+            const subEl = document.getElementById('round-end-sub');
+            const hostBtn = document.getElementById('btn-host-continue');
+
+            if (!isGameOver || !lastRoundSummary) {
+                cloud?.classList.add('hidden');
+                hostBtn?.classList.add('hidden');
+                return;
+            }
+
+            const isGaple = lastRoundSummary.reason === 'buntu';
+            const winnerIdx = lastRoundSummary.winnerIdx;
+            const iWon = winnerIdx === mySeatIndex;
+
+            if (gapleTag) gapleTag.classList.toggle('hidden', !isGaple);
+            if (personalEl) {
+                personalEl.textContent = iWon ? 'Kamu menang' : 'ya kamu kalah, ngocok deh';
+                personalEl.className = iWon
+                    ? 'text-base sm:text-lg font-extrabold text-emerald-300'
+                    : 'text-base sm:text-lg font-extrabold text-rose-300';
+            }
+            if (subEl) {
+                subEl.textContent = isRoomHost
+                    ? 'Tekan "Lanjut ▶" di kanan atas untuk buka klasemen.'
+                    : 'Menunggu Bandar menekan Lanjut...';
+            }
+
+            cloud?.classList.remove('hidden');
+            if (hostBtn) hostBtn.classList.toggle('hidden', !isRoomHost);
+        }
+
+        function renderLeaderboardTable() {
+            const tbody = document.getElementById('leaderboard-body');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            const sorted = [...players].sort((a, b) => b.totalScore - a.totalScore);
+            sorted.forEach((p, i) => {
+                const tr = document.createElement('tr');
+                const streakTxt = p.winStreak > 0 ? `🔥 ${p.winStreak}W` : (p.loseStreak > 0 ? `💀 ${p.loseStreak}L` : '-');
+                const cleanName = (p.name || '').replace(' (Bot)', '').replace(' (Org)', '');
+                const label = (!isRoomHost && p.id === mySeatIndex) ? `${cleanName} (Kamu)` : cleanName;
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 font-extrabold text-amber-300">${i + 1}</td>
+                    <td class="py-2.5 px-2 font-bold ${PLAYER_NAME_CLASSES[p.id] || 'text-white'}">${label}</td>
+                    <td class="py-2.5 px-2 text-center text-xs">${streakTxt}</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold ${p.totalScore < 0 ? 'text-rose-400' : 'text-emerald-400'}">${p.totalScore}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
         function endRound(winnerIdx, reason) {
             isGameOver = true;
+            showLeaderboardSync = false;
             document.getElementById('btn-pass').classList.add('hidden');
 
             const hasOtherZeroInHands = players.some(p =>
@@ -968,7 +1048,7 @@
                     const res = calculateHandPenalty(p.hand, zeroIsDead);
                     if (res.totalMinus < minPenalty) { minPenalty = res.totalMinus; winnerIdx = idx; }
                 });
-                showToast(`GAPLE / BUNTU! ${players[winnerIdx].name} menang (titik terkecil)`);
+                showToast('Gaple nih');
             } else {
                 showToast(`${players[winnerIdx].name} MENANG (Kartu Habis)!`);
             }
@@ -1047,6 +1127,7 @@
                 tbody.appendChild(row);
             });
 
+            lastLoser = worstIdx;
             const modalTitle = document.getElementById('modal-title');
             const modalSub = document.getElementById('modal-subtitle');
             const nextBtn = document.getElementById('next-round-btn');
@@ -1060,15 +1141,26 @@
                 modalSub.textContent = `Total Skor Akhir: ${sorted[0].totalScore} poin`;
                 nextBtn.textContent = 'MAIN TURNAMEN BARU';
             } else {
-                lastLoser = worstIdx;
                 modalBadge.textContent = `GAME ${currentRound} / ${totalRounds} SELESAI`;
                 modalTitle.textContent = `${players[winnerIdx].name} Menang!`;
                 modalSub.textContent = `${players[worstIdx].name} kalah paling parah — giliran dia ngocok!`;
                 nextBtn.textContent = `LANJUT GAME ${currentRound + 1}`;
             }
 
+            lastRoundSummary = {
+                winnerIdx,
+                worstIdx,
+                reason,
+                isTournamentOver,
+                badge: modalBadge.textContent,
+                title: modalTitle.textContent,
+                subtitle: modalSub.textContent,
+                nextLabel: nextBtn.textContent
+            };
+
             renderAll();
-            document.getElementById('round-modal').classList.remove('hidden');
+            renderRoundEndCloud();
+            document.getElementById('round-modal').classList.add('hidden');
             if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
         }
 
@@ -1328,6 +1420,7 @@
             });
 
             renderBoardSnake();
+            renderRoundEndCloud();
 
             for (let slot = 1; slot <= 3; slot++) {
                 const pIdx = seatOrder[slot];
@@ -1561,6 +1654,14 @@
         updateRoleBadges();
 
         document.getElementById('start-game-btn').addEventListener('click', () => { if (isRoomHost) startTournament(); });
+        document.getElementById('btn-host-continue')?.addEventListener('click', () => {
+            if (!isRoomHost || !isGameOver) return;
+            showLeaderboardSync = true;
+            document.getElementById('btn-host-continue')?.classList.add('hidden');
+            renderLeaderboardTable();
+            document.getElementById('leaderboard-modal').classList.remove('hidden');
+            if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
+        });
         document.getElementById('btn-pass').addEventListener('click', () => { if (currentTurn === mySeatIndex && !isGameOver) passTurn(mySeatIndex); });
         document.getElementById('pick-left').addEventListener('click', () => { if (selectedCardIndex !== null) playCard(mySeatIndex, selectedCardIndex, 'left'); });
         document.getElementById('pick-right').addEventListener('click', () => { if (selectedCardIndex !== null) playCard(mySeatIndex, selectedCardIndex, 'right'); });
@@ -1680,22 +1781,7 @@
         });
 
         document.getElementById('btn-leaderboard').addEventListener('click', () => {
-            const tbody = document.getElementById('leaderboard-body');
-            tbody.innerHTML = '';
-            const sorted = [...players].sort((a, b) => b.totalScore - a.totalScore);
-            sorted.forEach((p, i) => {
-                const tr = document.createElement('tr');
-                const streakTxt = p.winStreak > 0 ? `🔥 ${p.winStreak}W` : (p.loseStreak > 0 ? `💀 ${p.loseStreak}L` : '-');
-                const cleanName = (p.name || '').replace(' (Bot)', '').replace(' (Org)', '');
-                const label = (!isRoomHost && p.id === mySeatIndex) ? `${cleanName} (Kamu)` : cleanName;
-                tr.innerHTML = `
-                    <td class="py-2.5 px-3 font-extrabold text-amber-300">${i + 1}</td>
-                    <td class="py-2.5 px-2 font-bold ${PLAYER_NAME_CLASSES[p.id] || 'text-white'}">${label}</td>
-                    <td class="py-2.5 px-2 text-center text-xs">${streakTxt}</td>
-                    <td class="py-2.5 px-3 text-right font-extrabold ${p.totalScore < 0 ? 'text-rose-400' : 'text-emerald-400'}">${p.totalScore}</td>
-                `;
-                tbody.appendChild(tr);
-            });
+            renderLeaderboardTable();
             document.getElementById('leaderboard-modal').classList.remove('hidden');
         });
 
@@ -1798,6 +1884,8 @@
                     difficulty: selectedDifficulty,
                     gameStarted,
                     isGameOver,
+                    showLeaderboardSync: isRoomHost ? showLeaderboardSync : (existingData.showLeaderboardSync || false),
+                    roundSummary: isRoomHost ? lastRoundSummary : (existingData.roundSummary || null),
                     totalRounds,
                     currentRound,
                     currentTurn,
@@ -1967,6 +2055,8 @@
                             document.getElementById('current-round-ui').textContent = currentRound;
                         }
                         if (typeof data.isGameOver === 'boolean') isGameOver = data.isGameOver;
+                        if (typeof data.showLeaderboardSync === 'boolean') showLeaderboardSync = data.showLeaderboardSync;
+                        if (data.roundSummary) lastRoundSummary = data.roundSummary;
                         if (typeof data.currentTurn === 'number') currentTurn = data.currentTurn;
                         leftEnd = data.leftEnd ?? null;
                         rightEnd = data.rightEnd ?? null;
@@ -2008,7 +2098,10 @@
                             const statusBadge = document.getElementById('status-badge');
                             const passBtn = document.getElementById('btn-pass');
                             if (statusBadge) {
-                                if (currentTurn === mySeatIndex && !isGameOver) {
+                                if (isGameOver) {
+                                    passBtn?.classList.add('hidden');
+                                    statusBadge.textContent = lastRoundSummary?.reason === 'buntu' ? 'Gaple nih' : 'Game selesai';
+                                } else if (currentTurn === mySeatIndex) {
                                     const playable = getPlayableCards(mySeatIndex);
                                     if (playable.length === 0) {
                                         statusBadge.textContent = 'Kartu kamu tidak cocok — tekan LEWAT!';
@@ -2026,6 +2119,14 @@
 
                         renderAll();
                         updateTurnIndicators();
+
+                        if (isGameOver && showLeaderboardSync) {
+                            renderLeaderboardTable();
+                            document.getElementById('leaderboard-modal')?.classList.remove('hidden');
+                        } else if (!isGameOver) {
+                            document.getElementById('leaderboard-modal')?.classList.add('hidden');
+                        }
+
                         setRoomStatus(`✅ Room ${activeRoomCode} • Bandar: ${data.hostName || 'Bandar'} • ${roster.length} tamu`);
                     } finally {
                         isApplyingRemote = false;
@@ -2135,3 +2236,4 @@
     </script>
 </body>
 </html>
+
