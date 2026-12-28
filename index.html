@@ -1431,68 +1431,175 @@
 
         let lastJoinedGuestNames = [];
         let hasGuestJoinedRoom = false;
+        let myJoinedGuestName = '';
 
         function getMaxGuestSlots() {
-            return { '1v3': 0, '2v2': 1, '3v1': 2, '4v0': 3 }[selectedMode] ?? 0;
+            return ({ '1v3': 0, '2v2': 1, '3v1': 2, '4v0': 3 }[selectedMode] ?? 0);
         }
 
         function getHostDisplayName() {
-            return (document.getElementById('player-name-input')?.value || '').trim().slice(0, 6) || 'Kamu';
+            const raw = (document.getElementById('player-name-input')?.value || '').trim();
+            return raw.slice(0, 6) || 'Kamu';
         }
 
-        function renderGuestSlots(joinedNames = lastJoinedGuestNames) {
-            if (Array.isArray(joinedNames)) lastJoinedGuestNames = joinedNames;
-            const panel = document.getElementById('host-guests-panel');
-            const counter = document.getElementById('guest-slot-counter');
-            const narrative = document.getElementById('guest-slot-narrative');
+        function renderGuestSlots(roster = lastJoinedGuestNames) {
+            lastJoinedGuestNames = Array.isArray(roster) ? roster.filter(Boolean) : [];
             const tbody = document.getElementById('guest-slots-tbody');
-            if (!panel || !counter || !narrative || !tbody) return;
+            const counterEl = document.getElementById('guest-slot-counter');
+            const narrativeEl = document.getElementById('guest-slot-narrative');
+            if (!tbody) return;
 
             const maxGuests = getMaxGuestSlots();
-            if (maxGuests === 0 || (!isRoomHost && !hasGuestJoinedRoom)) {
-                panel.style.display = 'none';
-                tbody.innerHTML = '';
-                return;
+            const activeGuests = lastJoinedGuestNames.slice(0, maxGuests);
+            if (counterEl) counterEl.textContent = `${activeGuests.length} / ${maxGuests} tamu`;
+            if (narrativeEl) {
+                narrativeEl.textContent = maxGuests === 0
+                    ? `Mode ${selectedMode}: semua kursi bot/lokal`
+                    : `Mode ${selectedMode}: ada ${Math.max(0, maxGuests - activeGuests.length)} slot tamu menunggu`;
             }
-            panel.classList.remove('hidden');
-            panel.style.display = 'block';
-
-            const hostName = getHostDisplayName();
-            const activeGuests = (lastJoinedGuestNames || []).slice(0, maxGuests);
-            const remaining = Math.max(0, maxGuests - activeGuests.length);
-
-            counter.textContent = `${activeGuests.length} / ${maxGuests} tamu`;
-            narrative.textContent = remaining > 0
-                ? `Mode ${selectedMode}: ada ${remaining} slot tamu menunggu`
-                : `Mode ${selectedMode}: semua ${maxGuests} slot tamu sudah penuh`;
 
             tbody.innerHTML = '';
+            const hostName = isRoomHost ? getHostDisplayName() : (window.remoteHostName || 'Bandar');
+
             const hostRow = document.createElement('tr');
             hostRow.className = 'bg-amber-500/10';
             hostRow.innerHTML = `
                 <td class="py-1.5 px-2 font-bold text-amber-300">Kursi 1</td>
-                <td class="py-1.5 px-2 font-extrabold text-white">${isRoomHost ? hostName : (window.remoteHostName || 'Bandar Room')}</td>
-                <td class="py-1.5 px-2 text-right text-amber-300 font-bold">👑 Bandar</td>
+                <td class="py-1.5 px-2 font-bold text-white">${hostName}</td>
+                <td class="py-1.5 px-2 text-right font-extrabold text-amber-300">👑 Bandar</td>
             `;
             tbody.appendChild(hostRow);
 
             for (let i = 0; i < maxGuests; i++) {
+                const guestName = activeGuests[i];
                 const tr = document.createElement('tr');
-                const guestName = activeGuests[i] || (!isRoomHost && i === 0 ? hostName : '');
-                if (guestName) {
-                    tr.innerHTML = `
-                        <td class="py-1.5 px-2 font-bold text-emerald-200">Tamu ${i + 1}</td>
-                        <td class="py-1.5 px-2 font-bold text-white">${guestName}</td>
-                        <td class="py-1.5 px-2 text-right text-emerald-300 font-semibold">✓ Join</td>
+                tr.innerHTML = guestName
+                    ? `
+                        <td class="py-1.5 px-2 font-semibold text-emerald-200">Tamu ${i + 1}</td>
+                        <td class="py-1.5 px-2 font-bold text-emerald-300">${guestName}</td>
+                        <td class="py-1.5 px-2 text-right font-extrabold text-emerald-400">✓ Join</td>
+                    `
+                    : `
+                        <td class="py-1.5 px-2 font-semibold text-emerald-200/60">Tamu ${i + 1}</td>
+                        <td class="py-1.5 px-2 italic text-emerald-200/40">Menunggu...</td>
+                        <td class="py-1.5 px-2 text-right text-emerald-200/40">Kosong</td>
                     `;
-                } else {
-                    tr.innerHTML = `
-                        <td class="py-1.5 px-2 font-bold text-emerald-200/70">Tamu ${i + 1}</td>
-                        <td class="py-1.5 px-2 text-emerald-200/45 italic">Menunggu...</td>
-                        <td class="py-1.5 px-2 text-right text-amber-300/80 font-semibold">Kosong</td>
-                    `;
-                }
                 tbody.appendChild(tr);
+            }
+        }
+
+        function applySeatVisualTheme(slotIdx, seatIdx) {
+            const borderMap = ['border-yellow-400/60', 'border-sky-400/50', 'border-rose-400/50', 'border-green-400/50'];
+            const textMap = ['text-yellow-300', 'text-sky-300', 'text-rose-300', 'text-green-300'];
+            const box = document.getElementById(`player-${slotIdx}-box`);
+            const nameEl = document.getElementById(`name-${slotIdx}`);
+            if (box) {
+                box.classList.remove('border-yellow-400/60', 'border-sky-400/50', 'border-rose-400/50', 'border-green-400/50');
+                box.classList.add(borderMap[seatIdx] || borderMap[0]);
+            }
+            if (nameEl) {
+                nameEl.classList.remove('text-yellow-300', 'text-sky-300', 'text-rose-300', 'text-green-300', 'text-amber-200', 'text-white');
+                nameEl.classList.add(textMap[seatIdx] || textMap[0]);
+            }
+        }
+
+        function renderAll() {
+            const seatOrder = [0, 1, 2, 3].map(offset => (mySeatIndex + offset) % 4);
+
+            seatOrder.forEach((pIdx, slotIdx) => {
+                const p = players[pIdx];
+                if (!p) return;
+                applySeatVisualTheme(slotIdx, pIdx);
+                const scoreEl = document.getElementById(`score-${slotIdx}`);
+                if (scoreEl) scoreEl.textContent = p.totalScore;
+                const nameEl = document.getElementById(`name-${slotIdx}`);
+                if (nameEl && p.name) {
+                    const cleanName = p.name.replace(' (Bot)', '').replace(' (Org)', '');
+                    nameEl.textContent = (slotIdx === 0 && !isRoomHost) ? `${cleanName} (Kamu)` : cleanName;
+                }
+                const streakEl = document.getElementById(`streak-${slotIdx}`);
+                if (!streakEl) return;
+                if (p.winStreak > 0) {
+                    streakEl.textContent = `🔥${p.winStreak}W`;
+                    streakEl.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/30 text-emerald-300';
+                    streakEl.classList.remove('hidden');
+                } else if (p.loseStreak > 0) {
+                    streakEl.textContent = `💀${p.loseStreak}L`;
+                    streakEl.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/30 text-rose-300';
+                    streakEl.classList.remove('hidden');
+                } else {
+                    streakEl.classList.add('hidden');
+                }
+            });
+
+            renderBoardSnake();
+
+            for (let slot = 1; slot <= 3; slot++) {
+                const pIdx = seatOrder[slot];
+                const handEl = document.getElementById(`hand-${slot}`);
+                if (!handEl || !players[pIdx]) continue;
+                handEl.innerHTML = '';
+                const count = Array.isArray(players[pIdx].hand) ? players[pIdx].hand.length : (players[pIdx].handCount || 0);
+                for (let k = 0; k < count; k++) {
+                    const back = document.createElement('div');
+                    back.className = slot === 2 ? 'domino-back w-5 h-8 sm:w-6 sm:h-9' : 'domino-back w-8 h-5 sm:w-9 sm:h-5';
+                    handEl.appendChild(back);
+                }
+            }
+
+            const myHandEl = document.getElementById('hand-0');
+            if (!myHandEl || !players[mySeatIndex]) return;
+            myHandEl.innerHTML = '';
+            const myHand = players[mySeatIndex].hand || [];
+            myHand.forEach((card, idx) => {
+                const cardEl = createDominoEl(card, false, 'normal');
+                const valid = canPlayCard(card);
+                const isMyTurn = (currentTurn === mySeatIndex && !isGameOver);
+                const isPlayable = isMyTurn && (valid.left || valid.right);
+
+                if (isPlayable) {
+                    cardEl.classList.add('playable');
+                    if (selectedCardIndex === idx) cardEl.classList.add('selected');
+                    cardEl.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (board.length === 0) playCard(mySeatIndex, idx, 'right');
+                        else if (valid.left && valid.right && leftEnd !== rightEnd) {
+                            selectedCardIndex = idx;
+                            document.getElementById('pick-left').textContent = `⬆️ Atas (${leftEnd})`;
+                            document.getElementById('pick-right').textContent = `Bawah (${rightEnd}) ⬇️`;
+                            document.getElementById('side-picker').classList.remove('hidden');
+                            renderAll();
+                        } else if (valid.left) playCard(mySeatIndex, idx, 'left');
+                        else playCard(mySeatIndex, idx, 'right');
+                    });
+                } else {
+                    cardEl.style.opacity = isMyTurn ? '0.55' : '0.9';
+                    cardEl.style.cursor = 'not-allowed';
+                    cardEl.addEventListener('click', () => {
+                        if (!isMyTurn) showToast('Tunggu giliran kamu dulu ya!');
+                        else showToast(`Kartu ${card.a}|${card.b} tidak cocok dengan ujung ${leftEnd} atau ${rightEnd}`);
+                    });
+                }
+                myHandEl.appendChild(cardEl);
+            });
+        }
+
+        function updateTurnIndicators() {
+            const ringClasses = ['ring-yellow-400', 'ring-sky-400', 'ring-rose-400', 'ring-green-400'];
+            const dotClasses = ['bg-yellow-400', 'bg-sky-400', 'bg-rose-400', 'bg-green-400'];
+            const seatOrder = [0, 1, 2, 3].map(offset => (mySeatIndex + offset) % 4);
+            for (let slot = 0; slot < 4; slot++) {
+                const pIdx = seatOrder[slot];
+                const dot = document.getElementById(`dot-${slot}`);
+                const box = document.getElementById(`player-${slot}-box`);
+                if (!dot || !box) continue;
+                box.classList.remove('ring-2', 'ring-amber-400', ...ringClasses);
+                if (pIdx === currentTurn && !isGameOver) {
+                    dot.className = `w-2.5 h-2.5 rounded-full ${dotClasses[pIdx]} animate-ping`;
+                    box.classList.add('ring-2', ringClasses[pIdx]);
+                } else {
+                    dot.className = `w-2.5 h-2.5 rounded-full ${dotClasses[pIdx]} opacity-70`;
+                }
             }
         }
 
@@ -1943,9 +2050,11 @@
             if (!db || !currentUser || isRoomHost) return;
             try {
                 const roomRef = getRoomDocRef(activeRoomCode);
+                const cardObj = (action.type === 'play') ? (players[action.seatIdx]?.hand?.[action.cardIndex] || null) : null;
                 await setDoc(roomRef, {
                     pendingAction: {
                         ...action,
+                        card: cardObj,
                         actorUid: currentUser.uid,
                         actionId: `${currentUser.uid}_${Date.now()}`
                     },
@@ -2006,21 +2115,23 @@
 
                 if (!isRemoteHost && data.pendingAction && data.pendingAction.actionId) {
                     const act = data.pendingAction;
-                    if (
-                        act.actorUid !== currentUser.uid &&
-                        act.actionId !== lastProcessedActionId &&
-                        !isGameOver &&
-                        currentTurn === act.seatIdx
-                    ) {
+                    if (act.actionId !== lastProcessedActionId && !isGameOver) {
                         lastProcessedActionId = act.actionId;
                         setDoc(roomRef, { pendingAction: null, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+                        const targetSeat = (typeof act.seatIdx === 'number') ? act.seatIdx : currentTurn;
                         if (act.type === 'play') {
-                            const card = players[act.seatIdx]?.hand?.[act.cardIndex];
-                            const valid = canPlayCard(card);
-                            const side = (act.side === 'left' && valid.left) ? 'left' : (valid.right ? 'right' : 'left');
-                            playCard(act.seatIdx, act.cardIndex, side);
+                            const hand = players[targetSeat]?.hand || [];
+                            let idx = act.cardIndex;
+                            if (act.card && (!hand[idx] || hand[idx].a !== act.card.a || hand[idx].b !== act.card.b)) {
+                                idx = hand.findIndex(c => c.a === act.card.a && c.b === act.card.b);
+                            }
+                            if (idx >= 0) {
+                                const valid = canPlayCard(hand[idx]);
+                                const side = (act.side === 'left' && valid.left) ? 'left' : (valid.right ? 'right' : 'left');
+                                playCard(targetSeat, idx, side);
+                            }
                         } else if (act.type === 'pass') {
-                            passTurn(act.seatIdx);
+                            passTurn(targetSeat);
                         }
                         return;
                     }
@@ -2072,7 +2183,7 @@
                             try { board = JSON.parse(data.boardJson); } catch (e) {}
                         }
                         if (Array.isArray(data.playersSummary)) {
-                            const myName = getHostDisplayName();
+                            const myName = myJoinedGuestName || getHostDisplayName();
                             const foundSeat = data.playersSummary.findIndex(ps => ps && !ps.isBot && ps.name === myName);
                             mySeatIndex = foundSeat >= 0 ? foundSeat : 2;
 
@@ -2159,6 +2270,7 @@
             window.subscribeToRoom(code);
 
             const guestName = getHostDisplayName();
+            myJoinedGuestName = guestName;
             const roomRef = getRoomDocRef(code);
             try {
                 const updatedRoster = await runTransaction(db, async (tx) => {
