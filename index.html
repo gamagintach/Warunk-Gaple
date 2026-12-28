@@ -844,7 +844,7 @@
         }
 
         function canPlayCard(card) {
-            if (board.length === 0) return { left: true, right: true };
+            if (!card || board.length === 0) return { left: true, right: true };
             return {
                 left: (card.a === leftEnd || card.b === leftEnd),
                 right: (card.a === rightEnd || card.b === rightEnd)
@@ -859,7 +859,14 @@
 
         function playCard(playerIdx, cardIndex, side) {
             if (isGameOver) return;
+            if (!isRoomHost && playerIdx === mySeatIndex) {
+                if (typeof window.submitGuestAction === 'function') {
+                    window.submitGuestAction({ type: 'play', seatIdx: mySeatIndex, cardIndex, side });
+                }
+                return;
+            }
             const player = players[playerIdx];
+            if (!player || !Array.isArray(player.hand) || !player.hand[cardIndex]) return;
             const card = player.hand.splice(cardIndex, 1)[0];
             consecutivePasses = 0;
             selectedCardIndex = null;
@@ -906,6 +913,12 @@
 
         function passTurn(playerIdx) {
             if (isGameOver) return;
+            if (!isRoomHost && playerIdx === mySeatIndex) {
+                if (typeof window.submitGuestAction === 'function') {
+                    window.submitGuestAction({ type: 'pass', seatIdx: mySeatIndex });
+                }
+                return;
+            }
             consecutivePasses++;
             if (leftEnd !== null && !passHistory[playerIdx].includes(leftEnd)) passHistory[playerIdx].push(leftEnd);
             if (rightEnd !== null && !passHistory[playerIdx].includes(rightEnd)) passHistory[playerIdx].push(rightEnd);
@@ -1247,12 +1260,19 @@
         }
 
         function renderAll() {
-            players.forEach((p, idx) => {
-                const scoreEl = document.getElementById(`score-${idx}`);
+            const seatOrder = [0, 1, 2, 3].map(offset => (mySeatIndex + offset) % 4);
+
+            seatOrder.forEach((pIdx, slotIdx) => {
+                const p = players[pIdx];
+                if (!p) return;
+                const scoreEl = document.getElementById(`score-${slotIdx}`);
                 if (scoreEl) scoreEl.textContent = p.totalScore;
-                const nameEl = document.getElementById(`name-${idx}`);
-                if (nameEl && p.name) nameEl.textContent = p.name.replace(' (Bot)', '').replace(' (Org)', '');
-                const streakEl = document.getElementById(`streak-${idx}`);
+                const nameEl = document.getElementById(`name-${slotIdx}`);
+                if (nameEl && p.name) {
+                    const cleanName = p.name.replace(' (Bot)', '').replace(' (Org)', '');
+                    nameEl.textContent = (slotIdx === 0 && !isRoomHost) ? `${cleanName} (Kamu)` : cleanName;
+                }
+                const streakEl = document.getElementById(`streak-${slotIdx}`);
                 if (!streakEl) return;
                 if (p.winStreak > 0) {
                     streakEl.textContent = `🔥${p.winStreak}W`;
@@ -1269,14 +1289,15 @@
 
             renderBoardSnake();
 
-            for (let b = 1; b <= 3; b++) {
-                const handEl = document.getElementById(`hand-${b}`);
-                if (!handEl || !players[b]) continue;
+            for (let slot = 1; slot <= 3; slot++) {
+                const pIdx = seatOrder[slot];
+                const handEl = document.getElementById(`hand-${slot}`);
+                if (!handEl || !players[pIdx]) continue;
                 handEl.innerHTML = '';
-                const count = Array.isArray(players[b].hand) ? players[b].hand.length : (players[b].handCount || 0);
+                const count = Array.isArray(players[pIdx].hand) ? players[pIdx].hand.length : (players[pIdx].handCount || 0);
                 for (let k = 0; k < count; k++) {
                     const back = document.createElement('div');
-                    back.className = b === 2 ? 'domino-back w-5 h-8 sm:w-6 sm:h-9' : 'domino-back w-8 h-5 sm:w-9 sm:h-5';
+                    back.className = slot === 2 ? 'domino-back w-5 h-8 sm:w-6 sm:h-9' : 'domino-back w-8 h-5 sm:w-9 sm:h-5';
                     handEl.appendChild(back);
                 }
             }
@@ -1321,16 +1342,18 @@
         function updateTurnIndicators() {
             const ringClasses = ['ring-yellow-400', 'ring-sky-400', 'ring-rose-400', 'ring-green-400'];
             const dotClasses = ['bg-yellow-400', 'bg-sky-400', 'bg-rose-400', 'bg-green-400'];
-            for (let i = 0; i < 4; i++) {
-                const dot = document.getElementById(`dot-${i}`);
-                const box = document.getElementById(`player-${i}-box`);
+            const seatOrder = [0, 1, 2, 3].map(offset => (mySeatIndex + offset) % 4);
+            for (let slot = 0; slot < 4; slot++) {
+                const pIdx = seatOrder[slot];
+                const dot = document.getElementById(`dot-${slot}`);
+                const box = document.getElementById(`player-${slot}-box`);
                 if (!dot || !box) continue;
                 box.classList.remove('ring-2', 'ring-amber-400', ...ringClasses);
-                if (i === currentTurn && !isGameOver) {
-                    dot.className = `w-2.5 h-2.5 rounded-full ${dotClasses[i]} animate-ping`;
-                    box.classList.add('ring-2', ringClasses[i]);
+                if (pIdx === currentTurn && !isGameOver) {
+                    dot.className = `w-2.5 h-2.5 rounded-full ${dotClasses[slot]} animate-ping`;
+                    box.classList.add('ring-2', ringClasses[slot]);
                 } else {
-                    dot.className = `w-2.5 h-2.5 rounded-full ${dotClasses[i]} opacity-70`;
+                    dot.className = `w-2.5 h-2.5 rounded-full ${dotClasses[slot]} opacity-70`;
                 }
             }
         }
@@ -1851,6 +1874,7 @@
         let currentUser = null;
         let unsubscribeRoom = null;
         let isApplyingRemote = false;
+        let lastProcessedActionId = null;
 
         function setRoomStatus(text) {
             const msgEl = document.getElementById('room-status-msg');
@@ -1900,6 +1924,7 @@
                         message: extraChat.message,
                         at: Date.now()
                     } : (existingData.lastChat || null),
+                    pendingAction: isRoomHost ? null : (existingData.pendingAction || null),
                     updatedAt: Date.now()
                 };
                 await setDoc(roomRef, payload, { merge: true });
@@ -1912,6 +1937,27 @@
         window.pushRoomSnapshot = pushRoomSnapshot;
         window.syncRoomLobby = function () {
             pushRoomSnapshot();
+        };
+
+        window.submitGuestAction = async function (action) {
+            if (!db || !currentUser || isRoomHost) return;
+            try {
+                const roomRef = getRoomDocRef(activeRoomCode);
+                await setDoc(roomRef, {
+                    pendingAction: {
+                        ...action,
+                        actorUid: currentUser.uid,
+                        actionId: `${currentUser.uid}_${Date.now()}`
+                    },
+                    updatedAt: Date.now()
+                }, { merge: true });
+                document.getElementById('side-picker')?.classList.add('hidden');
+                selectedCardIndex = null;
+                showToast('Mengirim giliran ke Bandar...');
+            } catch (err) {
+                console.error('Gagal kirim aksi tamu:', err);
+                showToast('Gagal kirim giliran!');
+            }
         };
 
         window.subscribeToRoom = function (roomCode) {
@@ -1957,6 +2003,28 @@
 
                 const isRemoteHost = Boolean(data.hostUid && data.hostUid !== currentUser.uid);
                 const roster = Array.isArray(data.guestRoster) ? data.guestRoster : [];
+
+                if (!isRemoteHost && data.pendingAction && data.pendingAction.actionId) {
+                    const act = data.pendingAction;
+                    if (
+                        act.actorUid !== currentUser.uid &&
+                        act.actionId !== lastProcessedActionId &&
+                        !isGameOver &&
+                        currentTurn === act.seatIdx
+                    ) {
+                        lastProcessedActionId = act.actionId;
+                        setDoc(roomRef, { pendingAction: null, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+                        if (act.type === 'play') {
+                            const card = players[act.seatIdx]?.hand?.[act.cardIndex];
+                            const valid = canPlayCard(card);
+                            const side = (act.side === 'left' && valid.left) ? 'left' : (valid.right ? 'right' : 'left');
+                            playCard(act.seatIdx, act.cardIndex, side);
+                        } else if (act.type === 'pass') {
+                            passTurn(act.seatIdx);
+                        }
+                        return;
+                    }
+                }
 
                 if (isRemoteHost) {
                     isRoomHost = false;
