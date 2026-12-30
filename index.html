@@ -2137,8 +2137,14 @@
                         renderGuestSlots(roster);
 
                         if (typeof data.currentRound === 'number') {
+                            const isNewRound = data.currentRound !== currentRound;
                             currentRound = data.currentRound;
                             document.getElementById('current-round-ui').textContent = currentRound;
+                            if (isNewRound) {
+                                pendingActionSentAt = 0;
+                                selectedCardIndex = null;
+                                document.getElementById('side-picker')?.classList.add('hidden');
+                            }
                         }
                         if (typeof data.isGameOver === 'boolean') isGameOver = data.isGameOver;
                         if (typeof data.showLeaderboardSync === 'boolean') showLeaderboardSync = data.showLeaderboardSync;
@@ -2150,18 +2156,9 @@
                         leftEnd = data.leftEnd ?? null;
                         rightEnd = data.rightEnd ?? null;
                         if (data.boardJson) {
-                            try { board = JSON.parse(data.boardJson); } catch (e) {}
-                        }
-                        if (data.lastPlayedJson) {
                             try {
-                                const parsed = JSON.parse(data.lastPlayedJson);
-                                lastPlayedByPlayer = { 0: null, 1: null, 2: null, 3: null };
-                                Object.keys(parsed || {}).forEach(k => {
-                                    const targetCard = parsed[k];
-                                    if (targetCard) {
-                                        lastPlayedByPlayer[k] = board.find(c => c.a === targetCard.a && c.b === targetCard.b && c.owner === targetCard.owner) || targetCard;
-                                    }
-                                });
+                                board = JSON.parse(data.boardJson);
+                                if (board.length === 0) pendingActionSentAt = 0;
                             } catch (e) {}
                         }
                         if (Array.isArray(data.playersSummary)) {
@@ -2210,18 +2207,18 @@
                         updateTurnIndicators();
 
                         if (isGameOver && showLeaderboardSync) {
-                            renderLeaderboardTable();
-                            document.getElementById('leaderboard-modal')?.classList.remove('hidden');
-                        } else if (!isGameOver) {
-                            document.getElementById('leaderboard-modal')?.classList.add('hidden');
-                        }
-
-                        if (!data.gameStarted && gameStarted) {
+                        if (!data.gameStarted) {
                             gameStarted = false;
                             isGameOver = false;
                             isTournamentOver = false;
                             showLeaderboardSync = false;
+                            pendingActionSentAt = 0;
+                            selectedCardIndex = null;
+                            document.getElementById('side-picker')?.classList.add('hidden');
+                            document.getElementById('round-modal')?.classList.add('hidden');
                             document.getElementById('leaderboard-modal')?.classList.add('hidden');
+                            document.getElementById('shuffle-modal')?.classList.add('hidden');
+                            document.getElementById('round-end-cloud')?.classList.add('hidden');
                             document.getElementById('lobby-screen')?.classList.remove('hidden');
                         }
 
