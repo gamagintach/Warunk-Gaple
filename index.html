@@ -466,6 +466,14 @@
                             <button data-target="3" class="ct-btn px-2 py-0.5 rounded-full bg-emerald-800 text-emerald-100">Cici</button>
                         </div>
                     </div>
+                    <div id="chat-history-list" class="max-h-28 overflow-y-auto space-y-1 bg-black/35 border border-white/10 rounded-xl p-2 text-[11px]">
+                        <div class="text-emerald-200/50 italic text-center">Belum ada obrolan...</div>
+                    </div>
+                    <form id="live-chat-form" class="flex items-center gap-1.5">
+                        <input id="live-chat-input" type="text" maxlength="80" placeholder="Ketik pesan..."
+                            class="flex-1 px-2.5 py-1.5 rounded-xl bg-black/40 border border-emerald-500/40 focus:border-amber-400 focus:outline-none text-white text-xs placeholder-emerald-200/40">
+                        <button type="submit" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-xs transition shrink-0">Kirim</button>
+                    </form>
                     <div id="quick-chat-buttons" class="flex flex-wrap justify-center gap-1.5"></div>
                 </div>
             </div>
@@ -603,8 +611,8 @@
         let customPlayerComment = '';
         let selectedChatTarget = 1;
         let pendingActionSentAt = 0;
-
-        let shuffleCount = 0;
+        let chatHistory = [];
+        let lastSeenChatAt = 0;
         let shuffleStartX = 0;
         let shuffleLastDir = null;
         let isShufflingDrag = false;
@@ -1319,7 +1327,46 @@
             el.textContent = text;
             el.classList.remove('hidden');
             clearTimeout(chatTimers[targetSlot]);
-            chatTimers[targetSlot] = setTimeout(() => el.classList.add('hidden'), 2200);
+            chatTimers[targetSlot] = setTimeout(() => el.classList.add('hidden'), 3200);
+        }
+
+        function appendChatHistory(entry) {
+            if (!entry || !entry.message) return;
+            const id = entry.id || `${entry.at || Date.now()}_${entry.senderName || ''}_${entry.message}`;
+            if (chatHistory.some(item => item.id === id)) return;
+            chatHistory.push({
+                id,
+                senderName: entry.senderName || 'Pemain',
+                senderSeat: typeof entry.senderSeat === 'number' ? entry.senderSeat : null,
+                message: String(entry.message).slice(0, 80),
+                at: entry.at || Date.now()
+            });
+            if (chatHistory.length > 15) chatHistory = chatHistory.slice(-15);
+            renderChatHistory();
+        }
+
+        function renderChatHistory() {
+            const listEl = document.getElementById('chat-history-list');
+            if (!listEl) return;
+            if (!chatHistory.length) {
+                listEl.innerHTML = '<div class="text-emerald-200/50 italic text-center">Belum ada obrolan...</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            chatHistory.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'leading-snug break-words';
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'font-extrabold text-amber-300';
+                nameSpan.textContent = `${item.senderName}: `;
+                const msgSpan = document.createElement('span');
+                msgSpan.className = 'text-emerald-50';
+                msgSpan.textContent = item.message;
+                row.appendChild(nameSpan);
+                row.appendChild(msgSpan);
+                listEl.appendChild(row);
+            });
+            listEl.scrollTop = listEl.scrollHeight;
         }
 
         function triggerBotReply(targetIdx, userMsg) {
@@ -1337,20 +1384,27 @@
         }
 
         function sendQuickChat(msg) {
-            showChatBubble(mySeatIndex, msg);
+            const cleanMsg = String(msg || '').trim().slice(0, 80);
+            if (!cleanMsg) return;
+            const now = Date.now();
+            const myName = (players[mySeatIndex]?.name || getHostDisplayName() || 'Kamu').replace(' (Bot)', '').replace(' (Org)', '');
+            lastSeenChatAt = Math.max(lastSeenChatAt, now);
+            appendChatHistory({ id: `${mySeatIndex}_${now}_${cleanMsg}`, senderName: myName, senderSeat: mySeatIndex, message: cleanMsg, at: now });
+            showChatBubble(mySeatIndex, cleanMsg);
             const seatOrder = [0, 1, 2, 3].map(offset => (mySeatIndex + offset) % 4);
             if (selectedChatTarget === 'all') {
                 [1, 2, 3].forEach((slot, i) => {
                     const pIdx = seatOrder[slot];
-                    showChatBubble(pIdx, `👀 ${msg}`);
-                    if (players[pIdx]?.isBot) setTimeout(() => triggerBotReply(pIdx, msg), i * 180);
+                    showChatBubble(pIdx, `👀 ${cleanMsg}`);
+                    if (players[pIdx]?.isBot) setTimeout(() => triggerBotReply(pIdx, cleanMsg), i * 180);
                 });
             } else {
                 const targetSeat = seatOrder[selectedChatTarget] ?? selectedChatTarget;
-                showChatBubble(targetSeat, `👀 ${msg}`);
-                if (players[targetSeat]?.isBot) triggerBotReply(targetSeat, msg);
+                showChatBubble(targetSeat, `👀 ${cleanMsg}`);
+                if (players[targetSeat]?.isBot) triggerBotReply(targetSeat, cleanMsg);
             }
             document.getElementById('quick-chat-popover').classList.add('hidden');
+            return { senderSeat: mySeatIndex, message: cleanMsg, at: now };
         }
 
         function renderQuickChatButtons() {
@@ -1640,7 +1694,24 @@
                 e.stopPropagation();
                 syncChatTargetLabels();
                 renderQuickChatButtons();
-                document.getElementById('quick-chat-popover')?.classList.toggle('hidden');
+                renderChatHistory();
+                const popover = document.getElementById('quick-chat-popover');
+                popover?.classList.toggle('hidden');
+                if (popover && !popover.classList.contains('hidden')) {
+                    setTimeout(() => document.getElementById('live-chat-input')?.focus(), 50);
+                }
+            });
+
+            document.getElementById('live-chat-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('live-chat-input');
+                const text = (input?.value || '').trim();
+                if (!text) return;
+                if (input) input.value = '';
+                const payload = sendQuickChat(text);
+                if (payload && typeof window.pushRoomChat === 'function') {
+                    window.pushRoomChat(payload);
+                }
             });
 
             document.querySelectorAll('.ct-btn').forEach(btn => {
@@ -1989,10 +2060,12 @@
                     lastChat: extraChat ? {
                         senderUid: currentUser.uid,
                         senderName: playerName,
+                        senderSeat: typeof extraChat.senderSeat === 'number' ? extraChat.senderSeat : mySeatIndex,
                         target: extraChat.target,
                         message: extraChat.message,
-                        at: Date.now()
+                        at: extraChat.at || Date.now()
                     } : (existingData.lastChat || null),
+                    chatHistoryJson: JSON.stringify((chatHistory || []).slice(-15)),
                     pendingAction: isRoomHost ? null : (existingData.pendingAction || null),
                     updatedAt: Date.now()
                 };
@@ -2009,30 +2082,25 @@
 
         window.pushRoomSnapshot = pushRoomSnapshot;
         window.syncRoomLobby = function () { pushRoomSnapshot(); };
-
-        window.submitGuestAction = async function (action) {
-            if (!db || !currentUser || isRoomHost) return;
+        window.pushRoomChat = async function (chatPayload) {
+            if (!db || !currentUser || !chatPayload?.message) return;
             try {
                 const roomRef = getRoomDocRef(activeRoomCode);
-                const cardObj = (action.type === 'play') ? (players[action.seatIdx]?.hand?.[action.cardIndex] || null) : null;
-                pendingActionSentAt = Date.now();
+                const myName = (players[mySeatIndex]?.name || getHostDisplayName() || 'Pemain').replace(' (Bot)', '').replace(' (Org)', '');
                 await setDoc(roomRef, {
-                    pendingAction: {
-                        ...action,
-                        card: cardObj,
-                        actorUid: currentUser.uid,
-                        actionId: `${currentUser.uid}_${Date.now()}`
+                    lastChat: {
+                        senderUid: currentUser.uid,
+                        senderName: myName,
+                        senderSeat: typeof chatPayload.senderSeat === 'number' ? chatPayload.senderSeat : mySeatIndex,
+                        target: selectedChatTarget,
+                        message: chatPayload.message,
+                        at: chatPayload.at || Date.now()
                     },
+                    chatHistoryJson: JSON.stringify((chatHistory || []).slice(-15)),
                     updatedAt: Date.now()
                 }, { merge: true });
-                document.getElementById('side-picker')?.classList.add('hidden');
-                selectedCardIndex = null;
-                renderAll();
-                showToast('Mengirim giliran ke Bandar...');
             } catch (err) {
-                pendingActionSentAt = 0;
-                console.error('Gagal kirim aksi tamu:', err);
-                showToast('Gagal kirim giliran!');
+                console.error('Gagal kirim live chat:', err);
             }
         };
 
@@ -2060,45 +2128,43 @@
                 }
                 const data = snap.data();
                 window.remoteHostName = data.hostName || 'Bandar Room';
-
-                if (data.lastChat && data.lastChat.senderUid !== currentUser.uid && data.lastChat.at) {
-                    const { message, target } = data.lastChat;
-                    const seatOrder = [0, 1, 2, 3].map(offset => (mySeatIndex + offset) % 4);
-                    if (target === 'all') {
-                        [1, 2, 3].forEach(slot => showChatBubble(seatOrder[slot], `👀 ${message}`));
-                    } else {
-                        const targetSeat = seatOrder[Number(target)] ?? Number(target) ?? 1;
-                        showChatBubble(targetSeat, `👀 ${message}`);
-                    }
-                    showToast(`${data.lastChat.senderName}: ${message}`);
-                }
-
-                const isRemoteHost = Boolean(data.hostUid && data.hostUid !== currentUser.uid);
                 const roster = Array.isArray(data.guestRoster) ? data.guestRoster : [];
 
-                if (!isRemoteHost && data.pendingAction && data.pendingAction.actionId) {
-                    const act = data.pendingAction;
-                    if (act.actionId !== lastProcessedActionId && !isGameOver) {
-                        lastProcessedActionId = act.actionId;
-                        setDoc(roomRef, { pendingAction: null, updatedAt: Date.now() }, { merge: true }).catch(() => {});
-                        const targetSeat = (typeof act.seatIdx === 'number') ? act.seatIdx : currentTurn;
-                        if (act.type === 'play') {
-                            const hand = players[targetSeat]?.hand || [];
-                            let idx = act.cardIndex;
-                            if (act.card && (!hand[idx] || hand[idx].a !== act.card.a || hand[idx].b !== act.card.b)) {
-                                idx = hand.findIndex(c => c.a === act.card.a && c.b === act.card.b);
-                            }
-                            if (idx >= 0) {
-                                const valid = canPlayCard(hand[idx]);
-                                const side = (act.side === 'left' && valid.left) ? 'left' : (valid.right ? 'right' : 'left');
-                                playCard(targetSeat, idx, side);
-                            }
-                        } else if (act.type === 'pass') {
-                            passTurn(targetSeat);
+                if (data.chatHistoryJson) {
+                    try {
+                        const remoteHistory = JSON.parse(data.chatHistoryJson);
+                        if (Array.isArray(remoteHistory)) {
+                            remoteHistory.forEach(item => appendChatHistory(item));
                         }
-                        return;
+                    } catch (e) {}
+                }
+
+                if (data.lastChat && data.lastChat.senderUid !== currentUser.uid && data.lastChat.at) {
+                    const { message, target, senderSeat, at } = data.lastChat;
+                    appendChatHistory({
+                        id: `${data.lastChat.senderUid}_${at}_${message}`,
+                        senderName: data.lastChat.senderName || 'Pemain',
+                        senderSeat,
+                        message,
+                        at
+                    });
+                    if (at > lastSeenChatAt) {
+                        lastSeenChatAt = at;
+                        if (typeof senderSeat === 'number') {
+                            showChatBubble(senderSeat, message);
+                        } else {
+                            const seatOrder = [0, 1, 2, 3].map(offset => (mySeatIndex + offset) % 4);
+                            if (target === 'all') {
+                                [1, 2, 3].forEach(slot => showChatBubble(seatOrder[slot], `👀 ${message}`));
+                            } else {
+                                const targetSeat = seatOrder[Number(target)] ?? Number(target) ?? 1;
+                                showChatBubble(targetSeat, `👀 ${message}`);
+                            }
+                        }
+                        showToast(`${data.lastChat.senderName}: ${message}`);
                     }
                 }
+                const isRemoteHost = Boolean(data.hostUid && data.hostUid !== currentUser.uid);
 
                 if (isRemoteHost) {
                     isRoomHost = false;
@@ -2347,9 +2413,11 @@
         const origSendQuickChat = window.sendQuickChat;
         if (typeof origSendQuickChat === 'function') {
             window.sendQuickChat = function (msg) {
-                const res = origSendQuickChat.call(this, msg);
-                pushRoomSnapshot({ target: selectedChatTarget, message: msg });
-                return res;
+                const payload = origSendQuickChat.call(this, msg);
+                if (payload) {
+                    pushRoomSnapshot({ target: selectedChatTarget, message: payload.message, senderSeat: payload.senderSeat, at: payload.at });
+                }
+                return payload;
             };
         }
 
