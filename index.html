@@ -339,6 +339,9 @@
             <span id="role-badge-header" class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 font-extrabold text-[10px]">
                 BANDAR
             </span>
+            <button id="btn-host-back-lobby" class="hidden px-2.5 py-1 rounded-xl bg-rose-700/90 hover:bg-rose-600 border border-rose-400/50 text-white font-bold text-[11px] transition active:scale-95" title="Kembali ke Lobi (Semua Pemain)">
+                ↩ Kembali
+            </button>
         </div>
         <div class="relative flex items-center gap-2 shrink-0">
             <button id="btn-theme" class="p-1.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-500/50 text-xs transition" title="Ganti Nuansa Meja">☀️</button>
@@ -1542,8 +1545,10 @@
             const text = isRoomHost ? 'BANDAR' : 'TAMU';
             const lobbyEl = document.getElementById('role-badge-lobby');
             const headerEl = document.getElementById('role-badge-header');
+            const backLobbyBtn = document.getElementById('btn-host-back-lobby');
             if (lobbyEl) lobbyEl.textContent = text;
             if (headerEl) headerEl.textContent = text;
+            if (backLobbyBtn) backLobbyBtn.classList.toggle('hidden', !isRoomHost);
 
             document.querySelectorAll('.role-btn').forEach(btn => {
                 const isActive = (btn.dataset.role === 'host') === isRoomHost;
@@ -1704,6 +1709,23 @@
             document.getElementById('btn-host-continue')?.classList.add('hidden');
             renderLeaderboardTable();
             document.getElementById('leaderboard-modal').classList.remove('hidden');
+            if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
+        });
+        document.getElementById('btn-host-back-lobby')?.addEventListener('click', () => {
+            if (!isRoomHost) return;
+            gameStarted = false;
+            isGameOver = false;
+            isTournamentOver = false;
+            showLeaderboardSync = false;
+            lastRoundSummary = null;
+            selectedCardIndex = null;
+            document.getElementById('side-picker')?.classList.add('hidden');
+            document.getElementById('round-modal')?.classList.add('hidden');
+            document.getElementById('leaderboard-modal')?.classList.add('hidden');
+            document.getElementById('shuffle-modal')?.classList.add('hidden');
+            document.getElementById('round-end-cloud')?.classList.add('hidden');
+            document.getElementById('btn-host-continue')?.classList.add('hidden');
+            document.getElementById('lobby-screen')?.classList.remove('hidden');
             if (typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
         });
         document.getElementById('btn-pass').addEventListener('click', () => { if (currentTurn === mySeatIndex && !isGameOver) passTurn(mySeatIndex); });
@@ -1936,7 +1958,6 @@
                 const playerName = getHostDisplayName();
                 const existingSnap = await getDoc(roomRef);
                 const existingData = existingSnap.exists() ? existingSnap.data() : {};
-
                 const payload = {
                     roomCode: activeRoomCode,
                     hostUid: isRoomHost ? currentUser.uid : (existingData.hostUid || currentUser.uid),
@@ -1976,6 +1997,10 @@
                     updatedAt: Date.now()
                 };
                 await setDoc(roomRef, payload, { merge: true });
+                if (isRoomHost && !gameStarted) {
+                    const rosterCount = Array.isArray(payload.guestRoster) ? payload.guestRoster.length : 0;
+                    setRoomStatus(`✅ Room ${activeRoomCode} siap! (${rosterCount} tamu bergabung)`);
+                }
             } catch (err) {
                 console.error('Gagal kirim state room:', err);
                 setRoomStatus(`Gagal sinkron: ${err?.code || err?.message || 'cek izin Firestore'}`);
@@ -2252,29 +2277,47 @@
             const guestName = getHostDisplayName();
             myJoinedGuestName = guestName;
             const roomRef = getRoomDocRef(code);
+            const joinBtn = document.getElementById('btn-join-room');
+            if (joinBtn) { joinBtn.disabled = true; joinBtn.textContent = '...'; }
             try {
-                const updatedRoster = await runTransaction(db, async (tx) => {
-                    const snap = await tx.get(roomRef);
-                    if (!snap.exists()) throw new Error('ROOM_NOT_FOUND');
-                    const data = snap.data();
-                    const mode = data.mode || selectedMode;
-                    const maxGuests = ({ '1v3': 0, '2v2': 1, '3v1': 2, '4v0': 3 }[mode] ?? 0);
-                    const currentRoster = Array.isArray(data.guestRoster) ? [...data.guestRoster] : [];
-                    if (!currentRoster.includes(guestName)) {
-                        if (maxGuests > 0 && currentRoster.length >= maxGuests) throw new Error('ROOM_FULL');
-                        currentRoster.push(guestName);
+                let updatedRoster = null;
+                const maxAttempts = 3;
+                for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                    try {
+                        if (attempt > 1) {
+                            setRoomStatus(`⏳ Menunggu room ${code} siap... (percobaan ${attempt}/${maxAttempts})`);
+                            await new Promise(r => setTimeout(r, 900));
+                        }
+                        updatedRoster = await runTransaction(db, async (tx) => {
+                            const snap = await tx.get(roomRef);
+                            if (!snap.exists()) throw new Error('ROOM_NOT_FOUND');
+                            const data = snap.data();
+                            const mode = data.mode || selectedMode;
+                            const maxGuests = ({ '1v3': 0, '2v2': 1, '3v1': 2, '4v0': 3 }[mode] ?? 0);
+                            const currentRoster = Array.isArray(data.guestRoster) ? [...data.guestRoster] : [];
+                            if (!currentRoster.includes(guestName)) {
+                                if (maxGuests > 0 && currentRoster.length >= maxGuests) throw new Error('ROOM_FULL');
+                                currentRoster.push(guestName);
+                            }
+                            tx.set(roomRef, { roomCode: code, guestRoster: currentRoster, updatedAt: Date.now() }, { merge: true });
+                            return currentRoster;
+                        });
+                        break;
+                    } catch (innerErr) {
+                        if (innerErr?.message === 'ROOM_NOT_FOUND' && attempt < maxAttempts) {
+                            continue;
+                        }
+                        throw innerErr;
                     }
-                    tx.set(roomRef, { roomCode: code, guestRoster: currentRoster, updatedAt: Date.now() }, { merge: true });
-                    return currentRoster;
-                });
+                }
 
-                renderGuestSlots(updatedRoster);
+                renderGuestSlots(updatedRoster || []);
                 setRoomStatus(`✅ Sukses join ke room ${code} sebagai TAMU (${guestName})!`);
                 showToast(`Sukses join ke room ${code}!`);
             } catch (err) {
                 console.error('Gagal join room:', err);
                 if (err?.message === 'ROOM_NOT_FOUND') {
-                    setRoomStatus(`❌ Room ${code} belum ada. Pastikan Bandar sudah buka room.`);
+                    setRoomStatus(`❌ Room ${code} belum ada. Pastikan Bandar sudah melihat status "Room siap!".`);
                     showToast(`Room ${code} belum ditemukan!`);
                 } else if (err?.message === 'ROOM_FULL') {
                     setRoomStatus(`❌ Slot tamu di room ${code} sudah penuh.`);
@@ -2284,6 +2327,8 @@
                     setRoomStatus(`❌ Gagal join room ${code}: ${reason}`);
                     showToast(`Gagal join: ${reason}`);
                 }
+            } finally {
+                if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = 'Gabung'; }
             }
         });
 
