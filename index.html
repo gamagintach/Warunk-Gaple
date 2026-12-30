@@ -2207,6 +2207,12 @@
                         updateTurnIndicators();
 
                         if (isGameOver && showLeaderboardSync) {
+                            renderLeaderboardTable();
+                            document.getElementById('leaderboard-modal')?.classList.remove('hidden');
+                        } else if (!isGameOver) {
+                            document.getElementById('leaderboard-modal')?.classList.add('hidden');
+                        }
+
                         if (!data.gameStarted) {
                             gameStarted = false;
                             isGameOver = false;
