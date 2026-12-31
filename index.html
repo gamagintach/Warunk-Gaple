@@ -2088,13 +2088,17 @@
                 const roomRef = getRoomDocRef(activeRoomCode);
                 const cardObj = (action.type === 'play') ? (players[action.seatIdx]?.hand?.[action.cardIndex] || null) : null;
                 pendingActionSentAt = Date.now();
+                const actionPayload = {
+                    type: action.type,
+                    seatIdx: action.seatIdx,
+                    cardIndex: action.cardIndex ?? null,
+                    side: action.side ?? 'right',
+                    card: cardObj,
+                    actorUid: currentUser.uid,
+                    actionId: `${currentUser.uid}_${Date.now()}`
+                };
                 await setDoc(roomRef, {
-                    pendingAction: {
-                        ...action,
-                        card: cardObj,
-                        actorUid: currentUser.uid,
-                        actionId: `${currentUser.uid}_${Date.now()}`
-                    },
+                    pendingAction: actionPayload,
                     updatedAt: Date.now()
                 }, { merge: true });
                 document.getElementById('side-picker')?.classList.add('hidden');
@@ -2104,7 +2108,8 @@
             } catch (err) {
                 pendingActionSentAt = 0;
                 console.error('Gagal kirim aksi tamu:', err);
-                showToast('Gagal kirim giliran!');
+                showToast('Gagal kirim giliran! Coba ketuk lagi.');
+                renderAll();
             }
         };
         window.pushRoomChat = async function (chatPayload) {
@@ -2368,7 +2373,12 @@
                 if (initialAuthToken) await signInWithCustomToken(auth, initialAuthToken);
                 else await signInAnonymously(auth);
                 currentUser = auth.currentUser;
-                if (currentUser) window.subscribeToRoom(activeRoomCode);
+                if (currentUser) {
+                    window.subscribeToRoom(activeRoomCode);
+                    if (isRoomHost) {
+                        await pushRoomSnapshot();
+                    }
+                }
             } catch (err) {
                 console.error('Gagal init sinkronisasi:', err);
                 setRoomStatus(`Auth/Firestore gagal: ${err?.code || err?.message || 'main lokal'}`);
@@ -2474,4 +2484,3 @@
     </script>
 </body>
 </html>
-
