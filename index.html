@@ -2082,6 +2082,31 @@
 
         window.pushRoomSnapshot = pushRoomSnapshot;
         window.syncRoomLobby = function () { pushRoomSnapshot(); };
+        window.submitGuestAction = async function (action) {
+            if (!db || !currentUser || isRoomHost) return;
+            try {
+                const roomRef = getRoomDocRef(activeRoomCode);
+                const cardObj = (action.type === 'play') ? (players[action.seatIdx]?.hand?.[action.cardIndex] || null) : null;
+                pendingActionSentAt = Date.now();
+                await setDoc(roomRef, {
+                    pendingAction: {
+                        ...action,
+                        card: cardObj,
+                        actorUid: currentUser.uid,
+                        actionId: `${currentUser.uid}_${Date.now()}`
+                    },
+                    updatedAt: Date.now()
+                }, { merge: true });
+                document.getElementById('side-picker')?.classList.add('hidden');
+                selectedCardIndex = null;
+                renderAll();
+                showToast('Mengirim giliran ke Bandar...');
+            } catch (err) {
+                pendingActionSentAt = 0;
+                console.error('Gagal kirim aksi tamu:', err);
+                showToast('Gagal kirim giliran!');
+            }
+        };
         window.pushRoomChat = async function (chatPayload) {
             if (!db || !currentUser || !chatPayload?.message) return;
             try {
@@ -2165,6 +2190,30 @@
                     }
                 }
                 const isRemoteHost = Boolean(data.hostUid && data.hostUid !== currentUser.uid);
+
+                if (!isRemoteHost && data.pendingAction && data.pendingAction.actionId) {
+                    const act = data.pendingAction;
+                    if (act.actionId !== lastProcessedActionId && !isGameOver) {
+                        lastProcessedActionId = act.actionId;
+                        setDoc(roomRef, { pendingAction: null, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+                        const targetSeat = (typeof act.seatIdx === 'number') ? act.seatIdx : currentTurn;
+                        if (act.type === 'play') {
+                            const hand = players[targetSeat]?.hand || [];
+                            let idx = act.cardIndex;
+                            if (act.card && (!hand[idx] || hand[idx].a !== act.card.a || hand[idx].b !== act.card.b)) {
+                                idx = hand.findIndex(c => c.a === act.card.a && c.b === act.card.b);
+                            }
+                            if (idx >= 0) {
+                                const valid = canPlayCard(hand[idx]);
+                                const side = (act.side === 'left' && valid.left) ? 'left' : (valid.right ? 'right' : 'left');
+                                playCard(targetSeat, idx, side);
+                            }
+                        } else if (act.type === 'pass') {
+                            passTurn(targetSeat);
+                        }
+                        return;
+                    }
+                }
 
                 if (isRemoteHost) {
                     isRoomHost = false;
@@ -2425,3 +2474,4 @@
     </script>
 </body>
 </html>
+
