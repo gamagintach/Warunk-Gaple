@@ -306,11 +306,11 @@
             <div class="mb-5 text-left">
                 <label class="block text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-2">Jumlah Game (Ronde)</label>
                 <div class="grid grid-cols-5 gap-2" id="round-selector">
-                    <button data-rounds="1" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">1</button>
-                    <button data-rounds="3" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">3</button>
-                    <button data-rounds="5" class="round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg">5</button>
-                    <button data-rounds="7" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">7</button>
-                    <button data-rounds="10" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">10</button>
+                    <button type="button" data-rounds="1" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">1</button>
+                    <button type="button" data-rounds="3" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">3</button>
+                    <button type="button" data-rounds="5" class="round-btn active py-2.5 rounded-xl font-bold text-sm bg-amber-500 text-emerald-950 border border-amber-300 transition shadow-lg">5</button>
+                    <button type="button" data-rounds="7" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">7</button>
+                    <button type="button" data-rounds="10" class="round-btn py-2.5 rounded-xl font-bold text-sm bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 transition">10</button>
                 </div>
             </div>
 
@@ -421,11 +421,11 @@
                     </div>
                 </div>
 
-                <div id="side-picker" class="hidden absolute bottom-3 z-30 flex items-center gap-2 sm:gap-3 bg-emerald-950/95 border-2 border-amber-400 px-3 sm:px-4 py-2 rounded-2xl shadow-2xl">
-                    <span class="text-xs font-bold text-amber-200">Taruh di:</span>
-                    <button id="pick-left" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-xs transition">⬆️ Atas</button>
-                    <button id="pick-right" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-xs transition">Bawah ⬇️</button>
-                    <button id="pick-cancel" class="px-2 py-1.5 rounded-xl bg-gray-700 hover:bg-gray-600 text-white text-xs">✕</button>
+                <div id="side-picker" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center gap-1.5 sm:gap-2.5 bg-emerald-950/95 border-2 border-amber-400 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-2xl shadow-2xl max-w-[96%] whitespace-nowrap">
+                    <span class="text-[11px] sm:text-xs font-bold text-amber-200">Taruh:</span>
+                    <button id="pick-left" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-[11px] sm:text-xs transition">⬆️ Atas</button>
+                    <button id="pick-right" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold text-[11px] sm:text-xs transition">Bawah ⬇️</button>
+                    <button id="pick-cancel" class="px-2 py-1.5 rounded-xl bg-gray-700 hover:bg-gray-600 text-white text-[11px] sm:text-xs">✕</button>
                 </div>
             </div>
 
@@ -602,6 +602,7 @@
         let isGameOver = false;
         let isTournamentOver = false;
         let showLeaderboardSync = false;
+        let isShufflingSync = false;
         let lastRoundSummary = null;
         let lastWinner = null;
         let lastLoser = 0;
@@ -762,6 +763,7 @@
             consecutivePasses = 0;
             isGameOver = false;
             showLeaderboardSync = false;
+            isShufflingSync = false;
             lastRoundSummary = null;
             selectedCardIndex = null;
             pendingActionSentAt = 0;
@@ -1824,6 +1826,10 @@
             const countEl = document.getElementById('shuffle-count');
             const progressEl = document.getElementById('shuffle-progress');
 
+            isShufflingSync = true;
+            lastLoser = shufflerIdx;
+            if (isRoomHost && typeof window.pushRoomSnapshot === 'function') window.pushRoomSnapshot();
+
             shuffleCount = 0;
             shuffleLastDir = null;
             countEl.textContent = '0';
@@ -1831,7 +1837,7 @@
             deckEl.style.transform = 'translateX(0px)';
             modal.classList.remove('hidden');
 
-            if (shufflerIdx === 0) {
+            if (shufflerIdx === 0 && isRoomHost) {
                 badge.textContent = 'HUKUMAN KALAH';
                 title.textContent = 'Giliran Kamu Ngocok!';
                 desc.innerHTML = 'Geser kartu ke <b>kiri & kanan</b> 3 kali untuk mengocok!';
@@ -1839,27 +1845,30 @@
                 deckEl.classList.remove('shuffling');
             } else {
                 badge.textContent = 'MENGOCOK KARTU';
-                title.textContent = `${players[shufflerIdx].name} sedang ngocok...`;
+                title.textContent = `${players[shufflerIdx]?.name || 'Pemain'} sedang ngocok...`;
                 desc.textContent = 'Tunggu sebentar ya, kartu lagi diacak.';
                 btnTap.classList.add('hidden');
                 deckEl.classList.add('shuffling');
 
-                let botSteps = 0;
-                const interval = setInterval(() => {
-                    botSteps++;
-                    countEl.textContent = botSteps;
-                    progressEl.style.width = `${(botSteps / 3) * 100}%`;
-                    playSound('pass');
-                    if (botSteps >= 3) {
-                        clearInterval(interval);
-                        setTimeout(() => {
-                            deckEl.classList.remove('shuffling');
-                            modal.classList.add('hidden');
-                            currentRound++;
-                            startRound();
-                        }, 450);
-                    }
-                }, 480);
+                if (isRoomHost) {
+                    let botSteps = 0;
+                    const interval = setInterval(() => {
+                        botSteps++;
+                        countEl.textContent = botSteps;
+                        progressEl.style.width = `${(botSteps / 3) * 100}%`;
+                        playSound('pass');
+                        if (botSteps >= 3) {
+                            clearInterval(interval);
+                            setTimeout(() => {
+                                deckEl.classList.remove('shuffling');
+                                modal.classList.add('hidden');
+                                isShufflingSync = false;
+                                currentRound++;
+                                startRound();
+                            }, 450);
+                        }
+                    }, 480);
+                }
             }
         }
 
@@ -2038,6 +2047,8 @@
                     gameStarted,
                     isGameOver,
                     showLeaderboardSync: isRoomHost ? showLeaderboardSync : (existingData.showLeaderboardSync || false),
+                    isShufflingSync: isRoomHost ? isShufflingSync : (existingData.isShufflingSync || false),
+                    shufflerIdx: isRoomHost ? lastLoser : (existingData.shufflerIdx ?? 0),
                     roundSummary: isRoomHost ? lastRoundSummary : (existingData.roundSummary || null),
                     totalRounds,
                     currentRound,
@@ -2268,6 +2279,23 @@
                         }
                         if (typeof data.isGameOver === 'boolean') isGameOver = data.isGameOver;
                         if (typeof data.showLeaderboardSync === 'boolean') showLeaderboardSync = data.showLeaderboardSync;
+                        if (typeof data.isShufflingSync === 'boolean') {
+                            isShufflingSync = data.isShufflingSync;
+                            const shuffleModal = document.getElementById('shuffle-modal');
+                            if (isShufflingSync) {
+                                const sIdx = typeof data.shufflerIdx === 'number' ? data.shufflerIdx : lastLoser;
+                                document.getElementById('shuffle-badge').textContent = 'MENGOCOK KARTU';
+                                document.getElementById('shuffle-title').textContent = `${players[sIdx]?.name || 'Pemain'} sedang ngocok...`;
+                                document.getElementById('shuffle-desc').textContent = 'Tunggu sebentar ya, kartu lagi diacak.';
+                                document.getElementById('btn-tap-shuffle')?.classList.add('hidden');
+                                document.getElementById('shuffle-deck')?.classList.add('shuffling');
+                                document.getElementById('leaderboard-modal')?.classList.add('hidden');
+                                shuffleModal?.classList.remove('hidden');
+                            } else {
+                                shuffleModal?.classList.add('hidden');
+                                document.getElementById('shuffle-deck')?.classList.remove('shuffling');
+                            }
+                        }
                         if (data.roundSummary) {
                             lastRoundSummary = data.roundSummary;
                             isTournamentOver = Boolean(data.roundSummary.isTournamentOver);
@@ -2400,8 +2428,6 @@
                 return;
             }
 
-            window.subscribeToRoom(code);
-
             const guestName = getHostDisplayName();
             myJoinedGuestName = guestName;
             const roomRef = getRoomDocRef(code);
@@ -2409,12 +2435,12 @@
             if (joinBtn) { joinBtn.disabled = true; joinBtn.textContent = '...'; }
             try {
                 let updatedRoster = null;
-                const maxAttempts = 3;
+                const maxAttempts = 5;
                 for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                     try {
                         if (attempt > 1) {
                             setRoomStatus(`⏳ Menunggu room ${code} siap... (percobaan ${attempt}/${maxAttempts})`);
-                            await new Promise(r => setTimeout(r, 900));
+                            await new Promise(r => setTimeout(r, 1000));
                         }
                         updatedRoster = await runTransaction(db, async (tx) => {
                             const snap = await tx.get(roomRef);
@@ -2439,6 +2465,7 @@
                     }
                 }
 
+                window.subscribeToRoom(code);
                 renderGuestSlots(updatedRoster || []);
                 setRoomStatus(`✅ Sukses join ke room ${code} sebagai TAMU (${guestName})!`);
                 showToast(`Sukses join ke room ${code}!`);
